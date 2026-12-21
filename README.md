@@ -14,8 +14,8 @@ India AI Open 2026 · Round 2 · AI Engineer (Build) · Solo
 |---|---|
 | Repo scaffold, DB models, deterministic seed | ✅ Day 1 |
 | FastAPI + MCP Streamable HTTP mount at `/mcp` with Bearer auth | ✅ Day 1 spike |
-| Auth, profile, commerce API, guardrails | 🔜 Day 2 |
-| 8 MCP tools, verified in MCP Inspector / Cursor / Claude Desktop | 🔜 Day 3 |
+| Auth, profile, commerce API, guardrails | ✅ Day 2 |
+| 8 MCP tools (verified end-to-end in tests; Inspector/Cursor/Claude check next) | ✅ tools built |
 | Omilo agent (streaming, tool trace, live cart) | 🔜 Day 4 |
 | Frontend (chat first, then browse/menu, login/profile, orders, `/connect`) | 🔜 Day 5 |
 | Evals (≥25/40 intents), deploy, docs | 🔜 Day 6 |
@@ -37,7 +37,14 @@ pytest
 - Day 1 (21 Dec 2026): Design blueprint, scaffold, models, seed generator and
   MCP mount spike drafted with Muse (Meta AI) from the author's brief;
   architecture decisions reviewed and approved by the author before building.
-  See `ARCHITECTURE.md` for the decisions log.
+  Seed cities chosen by the author (Mohali, Chandigarh, Ludhiana, Amritsar,
+  Jalandhar, Delhi). See `ARCHITECTURE.md` for the decisions log.
+- Day 2 (21 Dec 2026, built ahead): auth/profile/eval-token, guardrails,
+  sanitizer, commerce services, order lifecycle with atomic confirmation
+  claim, REST routes and the 8 MCP tools, drafted with Muse; the six
+  Day 2 decisions (hashing, pricing, allergens, city aliases, simulator
+  speed, confirmation TTL) were proposed with trade-offs and approved by
+  the author before building.
 
 ## Test logins, eval token, live link
 

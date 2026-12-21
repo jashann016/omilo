@@ -248,6 +248,7 @@ class OrderConfirmation(Base):
     # Hash of items+quantities+prices+address+profile_version at preview time.
     # place_order recomputes it; any change since preview invalidates the id.
     cart_hash: Mapped[str] = mapped_column(String(64))
+    delivery_address: Mapped[str] = mapped_column(Text)  # address shown at preview
     total_paise: Mapped[int] = mapped_column(Integer)
     requires_reconfirmation: Mapped[bool] = mapped_column(Boolean, default=False)  # > ₹2,000
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

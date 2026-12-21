@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal, engine
-from app.main import app
+from app.main import create_app
 from app.models import Base, Cart, Diet, User
 from app.seed.generate import build_seed_data, seed_summary
 from app.security import issue_token
@@ -86,7 +86,7 @@ def _mcp_call(client: TestClient, token: str | None, method: str, params: dict):
     )
 
 
-def test_mcp_mount_requires_bearer_and_ping_sees_user():
+def test_mcp_mount_requires_bearer_and_tools_see_user():
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         user = User(email="spike@example.com", diet="veg", allergens=[])
@@ -96,7 +96,7 @@ def test_mcp_mount_requires_bearer_and_ping_sees_user():
         token = issue_token(db, user)
         user_id = str(user.id)
 
-    with TestClient(app) as client:
+    with TestClient(create_app()) as client:
         assert client.get("/health").json()["status"] == "ok"
 
         # No token and garbage token are rejected before any tool runs.
@@ -112,10 +112,13 @@ def test_mcp_mount_requires_bearer_and_ping_sees_user():
         assert init.json()["result"]["serverInfo"]["name"] == "OxiEats"
 
         tools = _mcp_call(client, token, "tools/list", {})
-        assert [t["name"] for t in tools.json()["result"]["tools"]] == ["ping"]
+        assert [t["name"] for t in tools.json()["result"]["tools"]] == [
+            "search_restaurants", "get_menu", "add_to_cart", "view_cart",
+            "preview_order", "place_order", "track_order", "cancel_order",
+        ]
 
         call = _mcp_call(client, token, "tools/call",
-                         {"name": "ping", "arguments": {}})
+                         {"name": "view_cart", "arguments": {}})
         assert call.status_code == 200, call.text
         text = call.json()["result"]["content"][0]["text"]
-        assert user_id in text  # identity came from the token, not arguments
+        assert '"items":[]' in text  # fresh user, empty cart, identity from token

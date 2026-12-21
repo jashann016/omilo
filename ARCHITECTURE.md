@@ -30,6 +30,12 @@ Omilo agent ───────/mcp──────► (loopback, user's tok
 | 10 | Opaque Bearer tokens stored hashed in `api_tokens` (web + eval + MCP) | Revocable, expiring, one mechanism everywhere; raw token never stored |
 | 11 | MCP transport is stateless HTTP + JSON responses | Every request carries its own auth; no sticky sessions; simple to test with curl/Inspector |
 | 12 | Deterministic seed (`random.Random(42)`, UUIDv5 ids) | Eval numbers reproduce; every restaurant has jain/veg/eggetarian and allergen-free coverage so constrained users never starve |
+| 13 | Seed cities: Mohali, Chandigarh, Ludhiana, Amritsar, Jalandhar, Delhi | Author's home region — areas/dishes he can judge himself; Delhi keeps one metro judges know |
+| 14 | Passwords: stdlib PBKDF2-HMAC-SHA256, 600k iterations, per-user salt | No dependency to break on Render; every line explainable |
+| 15 | Pricing: delivery ₹30, free ≥ ₹499, GST 5% | Realistic for the region; integer paise throughout |
+| 16 | 10 canonical allergens + synonym normalization; unknown allergens kept and matched | A judge's `groundnut`/`gluten` still protects the user; never a 422 |
+| 17 | City aliases (`New Delhi`→Delhi, `SAS Nagar`→Mohali); unknown city accepted, search hints at the 6 | Eval token contract never fails on city spelling |
+| 18 | Simulator 20s/60s/180s/360s; confirmation TTL 5 min | Judges see status move in a demo; cancel window doesn't race |
 
 ## Data model
 

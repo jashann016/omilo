@@ -1,54 +1,66 @@
-"""FastAPI app: REST routes + the MCP server mounted at /mcp.
+"""FastAPI app factory: REST routes + MCP server mounted at /mcp.
 
-Mount order matters: REST routes are registered first, then the MCP ASGI app
-is mounted at "/" (it owns exactly the /mcp route). The MCP session manager
-must run for the app's whole lifespan, even in stateless mode.
+Mount order matters: REST routes first, then the MCP ASGI app at "/"
+(it owns exactly the /mcp route). The MCP session manager must run for
+the app's whole lifespan, even in stateless mode.
 """
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.api.routes import router as api_router
 from app.config import settings
 from app.db import engine
+from app.errors import AppError
 from app.mcp_server.auth import BearerAuthMiddleware
-from app.mcp_server.server import mcp_asgi_app, mcp_server
+from app.mcp_server.server import make_mcp_server
 from app.models import Base
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)  # idempotent; seed is a separate step
-    async with mcp_server.session_manager.run():
-        yield
+def create_app() -> FastAPI:
+    mcp_server, mcp_asgi_app = make_mcp_server()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        Base.metadata.create_all(bind=engine)  # idempotent; seed is separate
+        async with mcp_server.session_manager.run():
+            yield
+
+    app = FastAPI(title="OxiEats", version="0.2.0", lifespan=lifespan)
+    app.add_middleware(BearerAuthMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(AppError)
+    async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status, content=exc.to_dict())
+
+    app.include_router(api_router)
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"status": "ok", "service": "OxiEats", "mcp": "/mcp"}
+
+    @app.get("/")
+    def root() -> dict:
+        return {
+            "service": "OxiEats + Omilo",
+            "docs": "/docs",
+            "health": "/health",
+            "mcp_endpoint": "/mcp (Streamable HTTP, Bearer auth)",
+        }
+
+    app.mount("/", mcp_asgi_app)
+    return app
 
 
-app = FastAPI(title="OxiEats", version="0.1.0", lifespan=lifespan)
-app.add_middleware(BearerAuthMiddleware)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=list(settings.cors_origins),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.get("/health")
-def health() -> dict:
-    return {"status": "ok", "service": "OxiEats", "mcp": "/mcp"}
-
-
-@app.get("/")
-def root() -> dict:
-    return {
-        "service": "OxiEats + Omilo",
-        "docs": "/docs",
-        "health": "/health",
-        "mcp_endpoint": "/mcp (Streamable HTTP, Bearer auth)",
-    }
-
-
-app.mount("/", mcp_asgi_app)
+app = create_app()
