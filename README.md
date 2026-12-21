@@ -1,2 +1,45 @@
-# oxieats-omilo
-OxiEats + Omilo — order food from any AI assistant over MCP. FastAPI commerce API + 8 typed MCP tools + streaming chat agent, with diet/allergen guardrails enforced in code.
+# OxiEats + Omilo
+
+**Ask Omilo to order your dinner.** OxiEats is a food-ordering platform any AI
+assistant can use: a commerce API (120 restaurants, 3,000 dishes, 6 cities)
+exposed as 8 typed MCP tools over Streamable HTTP, plus Omilo, a streaming chat
+agent that orders through those same tools. Diet, allergen, ₹2,000
+re-confirmation and prompt-injection guardrails are enforced in code, not prompts.
+
+India AI Open 2026 · Round 2 · AI Engineer (Build) · Solo
+
+## Status
+
+| Piece | Status |
+|---|---|
+| Repo scaffold, DB models, deterministic seed | ✅ Day 1 |
+| FastAPI + MCP Streamable HTTP mount at `/mcp` with Bearer auth | ✅ Day 1 spike |
+| Auth, profile, commerce API, guardrails | 🔜 Day 2 |
+| 8 MCP tools, verified in MCP Inspector / Cursor / Claude Desktop | 🔜 Day 3 |
+| Omilo agent (streaming, tool trace, live cart) | 🔜 Day 4 |
+| Frontend (chat first, then browse/menu, login/profile, orders, `/connect`) | 🔜 Day 5 |
+| Evals (≥25/40 intents), deploy, docs | 🔜 Day 6 |
+
+## Run the backend (Day 1)
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+cp ../.env.example ../.env        # defaults use local SQLite
+python -m app.seed.generate       # 120 restaurants, 3,000 dishes
+uvicorn app.main:app --reload     # http://localhost:8000/health
+pytest
+```
+
+## AI usage log
+
+- Day 1 (21 Dec 2026): Design blueprint, scaffold, models, seed generator and
+  MCP mount spike drafted with Muse (Meta AI) from the author's brief;
+  architecture decisions reviewed and approved by the author before building.
+  See `ARCHITECTURE.md` for the decisions log.
+
+## Test logins, eval token, live link
+
+Coming with Day 2/6 — this section will document `POST /api/eval/token`,
+seeded test accounts, honest eval numbers and the live URL.

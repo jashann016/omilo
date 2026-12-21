@@ -1,0 +1,49 @@
+# Architecture
+
+## Shape
+
+One service layer, three thin doors: REST routes, the 8 MCP tools, and the
+Omilo agent all call the same `services/` functions, and guardrails live in
+that layer — so no entry point can bypass diet/allergen/confirmation checks.
+Omilo connects to our own `/mcp` over real Streamable HTTP with the user's
+Bearer token, so "orders over the same 8 MCP tools" is literally true.
+
+```
+Next.js frontend ──REST/SSE──► FastAPI ──► services ──► PostgreSQL / SQLite
+Any MCP client ────/mcp──────► FastMCP ──► services ──► (same DB)
+Omilo agent ───────/mcp──────► (loopback, user's token)
+```
+
+## Decisions log
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Guardrails in the service layer, shared by REST + MCP + agent | One enforcement point; a judge on MCP Inspector cannot bypass what Omilo cannot |
+| 2 | Identity from the Bearer token only; no tool accepts `user_id` | Per-user isolation is structural, not a check that can be forgotten |
+| 3 | Money as integer paise in DB, rupees at the API edge | No float totals; ₹2,000 threshold is exactly `200_000` paise |
+| 4 | Diet as a strictness ladder `jain ⊂ veg ⊂ eggetarian ⊂ nonveg` | One rank comparison per dish; easy to explain and test |
+| 5 | `add_to_cart` takes `mode: add \| set \| remove` | Multi-turn edits ("make it two", "swap it") without a 9th tool |
+| 6 | `preview_order` issues an expiring `confirmation_id`; `place_order` requires it, and re-confirmation above ₹2,000 does not consume it | Two distinct yeses; a confused/injected LLM cannot skip either |
+| 7 | Atomic double-submit protection: `place_order` claims the confirmation with a conditional update `WHERE id = :cid AND used_at IS NULL` inside the transaction and checks the rowcount | Two concurrent requests with the same `confirmation_id` can never create two orders |
+| 8 | Menu/restaurant descriptions are untrusted: sanitized before the LLM sees them, and code guardrails make injection harmless anyway | Assume the model will be fooled; make fooling it useless |
+| 9 | Order status advances lazily on read from `placed_at` | Render free tier sleeps; a background worker would die |
+| 10 | Opaque Bearer tokens stored hashed in `api_tokens` (web + eval + MCP) | Revocable, expiring, one mechanism everywhere; raw token never stored |
+| 11 | MCP transport is stateless HTTP + JSON responses | Every request carries its own auth; no sticky sessions; simple to test with curl/Inspector |
+| 12 | Deterministic seed (`random.Random(42)`, UUIDv5 ids) | Eval numbers reproduce; every restaurant has jain/veg/eggetarian and allergen-free coverage so constrained users never starve |
+
+## Data model
+
+`users`, `api_tokens`, `restaurants`, `dishes`, `carts`, `cart_items`,
+`order_confirmations`, `orders`, `order_items`, `chat_messages`.
+See `backend/app/models.py` — one file, PostgreSQL + SQLite compatible.
+Order items snapshot name/diet/allergens/price so history survives menu edits.
+Exactly one active cart per user is enforced by a partial unique index.
+
+## Trade-offs
+
+- Single-restaurant cart (industry standard); adding from another restaurant
+  returns a structured conflict error so the agent can ask before clearing.
+- `may_contain` allergens warn but do not block; `contains` always blocks.
+- Budget is a soft guardrail (flag + ask), diet/allergens are hard blocks.
+- Bearer token in `localStorage` for the demo frontend vs cross-site httpOnly
+  cookies across Vercel/Render domains — documented, revisited if time allows.
