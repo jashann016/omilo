@@ -16,7 +16,7 @@ India AI Open 2026 · Round 2 · AI Engineer (Build) · Solo
 | FastAPI + MCP Streamable HTTP mount at `/mcp` with Bearer auth | ✅ Day 1 spike |
 | Auth, profile, commerce API, guardrails | ✅ Day 2 |
 | 8 MCP tools (verified end-to-end in tests; Inspector/Cursor/Claude check next) | ✅ tools built |
-| Omilo agent (streaming, tool trace, live cart) | 🔜 Day 4 |
+| Omilo agent backend (SSE streaming, tool trace, live cart events, safety layer) | ✅ built; real-LLM smoke test pending author's API key |
 | Frontend (chat first, then browse/menu, login/profile, orders, `/connect`) | 🔜 Day 5 |
 | Evals (≥25/40 intents), deploy, docs | 🔜 Day 6 |
 
@@ -45,6 +45,10 @@ pytest
   Day 2 decisions (hashing, pricing, allergens, city aliases, simulator
   speed, confirmation TTL) were proposed with trade-offs and approved by
   the author before building.
+- Omilo (21 Dec 2026, built ahead): agent loop over real MCP, SSE chat,
+  support/angry-user/attack handling designed with the author (his
+  requirement: think one step ahead of a "mad user"), drafted with Muse
+  and tested with a scripted fake LLM; real-provider smoke test by author.
 
 ## Test logins, eval token, live link
 

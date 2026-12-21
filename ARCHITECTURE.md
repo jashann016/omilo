@@ -36,6 +36,9 @@ Omilo agent ───────/mcp──────► (loopback, user's tok
 | 16 | 10 canonical allergens + synonym normalization; unknown allergens kept and matched | A judge's `groundnut`/`gluten` still protects the user; never a 422 |
 | 17 | City aliases (`New Delhi`→Delhi, `SAS Nagar`→Mohali); unknown city accepted, search hints at the 6 | Eval token contract never fails on city spelling |
 | 18 | Simulator 20s/60s/180s/360s; confirmation TTL 5 min | Judges see status move in a demo; cancel window doesn't race |
+| 19 | Omilo LLM: Gemini Flash via OpenAI-compatible API; provider = 3 env vars | Swap to Groq/OpenRouter/NIM without code if rate-limited |
+| 20 | Omilo is a real MCP client of our own `/mcp`; confirmation gate in agent code (no place_order in the preview turn, no reconfirmed without a prior amount question) | "Ordering over MCP" is provable; a prompt-injected model still cannot skip the user's yes |
+| 21 | Support/angry/attack handling: prompt playbook + secrets never in context + output redaction + rate limit + message cap | Assume the model gets fooled; make fooling it useless |
 
 ## Data model
 

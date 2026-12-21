@@ -12,10 +12,10 @@ from app.security import verify_token
 from app.services.users import get_user
 
 
-def current_user(
+def current_user_and_token(
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
-) -> User:
+) -> tuple[User, str]:
     raw = ""
     if authorization and authorization.startswith("Bearer "):
         raw = authorization.removeprefix("Bearer ").strip()
@@ -23,4 +23,10 @@ def current_user(
     if user_id is None:
         raise AppError("UNAUTHORIZED", "Missing, invalid or expired Bearer token.",
                        status=401)
-    return get_user(db, user_id)
+    return get_user(db, user_id), raw
+
+
+def current_user(
+    auth: tuple[User, str] = Depends(current_user_and_token),
+) -> User:
+    return auth[0]

@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.chat import router as chat_router
 from app.api.routes import router as api_router
 from app.config import settings
 from app.db import engine
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=exc.status, content=exc.to_dict())
 
     app.include_router(api_router)
+    app.include_router(chat_router)
 
     @app.get("/health")
     def health() -> dict:
