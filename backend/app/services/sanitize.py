@@ -1,7 +1,7 @@
 """Prompt-injection neutralization for untrusted descriptions.
 
 Restaurant/dish descriptions are data, never instructions. Before any of
-that text reaches an LLM (MCP tool output, Omilo context) it passes through
+that text reaches an LLM (MCP tool output, Milo context) it passes through
 here: URLs stripped, instruction-like sentences redacted, length capped.
 This is layer 1 of 3 — the system prompt is layer 2, and the code guardrails
 that make a fooled model harmless are layer 3.

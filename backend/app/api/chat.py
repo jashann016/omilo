@@ -1,4 +1,4 @@
-"""Omilo chat API: SSE stream + history.
+"""Milo chat API: SSE stream + history.
 
 POST /api/chat/stream  {message} → text/event-stream of typed events:
 token · tool_call · tool_result · cart · order · done · error
@@ -58,7 +58,7 @@ async def chat_stream(
             yield ("data: " + json.dumps({
                 "type": "error",
                 "error": {"code": "OMILO_UNAVAILABLE",
-                          "message": "Omilo hit a snag. Your cart is saved; "
+                          "message": "Milo hit a snag. Your cart is saved; "
                                      "try again, or order manually.",
                           "details": {}},
             }) + "\n\n")

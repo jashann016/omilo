@@ -1,6 +1,6 @@
 """Guardrails in code — the heart of M5.
 
-Every door (REST, MCP, Omilo) calls these through the service layer, so a
+Every door (REST, MCP, Milo) calls these through the service layer, so a
 dish that violates the user's diet or contains their allergen cannot be
 added, previewed or ordered no matter what an LLM was talked into.
 """

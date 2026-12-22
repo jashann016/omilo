@@ -43,7 +43,7 @@ class OpenAICompatClient:
         if not self.api_key:
             raise AppError(
                 "LLM_NOT_CONFIGURED",
-                "Omilo is unavailable right now — you can still browse and "
+                "Milo is unavailable right now — you can still browse and "
                 "order manually.",
                 status=503,
             )
@@ -70,7 +70,7 @@ class OpenAICompatClient:
                         await response.aread()
                         raise AppError(
                             "LLM_UNAVAILABLE",
-                            "Omilo is unavailable right now — you can still "
+                            "Milo is unavailable right now — you can still "
                             "browse and order manually.",
                             status=503,
                         )
@@ -103,7 +103,7 @@ class OpenAICompatClient:
         except httpx.HTTPError as exc:
             raise AppError(
                 "LLM_UNAVAILABLE",
-                "Omilo is unavailable right now — you can still browse and "
+                "Milo is unavailable right now — you can still browse and "
                 "order manually.",
                 status=503,
             ) from exc

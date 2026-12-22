@@ -1,4 +1,4 @@
-"""Omilo agent loop: LLM ⇄ MCP tools, with a code-level confirmation gate.
+"""Milo agent loop: LLM ⇄ MCP tools, with a code-level confirmation gate.
 
 Events yielded for SSE: token, tool_call, tool_result, cart, order, done.
 The gate: place_order is refused by THIS code if its confirmation_id was

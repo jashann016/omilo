@@ -3,22 +3,22 @@
 ## Shape
 
 One service layer, three thin doors: REST routes, the 8 MCP tools, and the
-Omilo agent all call the same `services/` functions, and guardrails live in
+Milo agent all call the same `services/` functions, and guardrails live in
 that layer — so no entry point can bypass diet/allergen/confirmation checks.
-Omilo connects to our own `/mcp` over real Streamable HTTP with the user's
+Milo connects to our own `/mcp` over real Streamable HTTP with the user's
 Bearer token, so "orders over the same 8 MCP tools" is literally true.
 
 ```
 Next.js frontend ──REST/SSE──► FastAPI ──► services ──► PostgreSQL / SQLite
 Any MCP client ────/mcp──────► FastMCP ──► services ──► (same DB)
-Omilo agent ───────/mcp──────► (loopback, user's token)
+Milo agent ───────/mcp──────► (loopback, user's token)
 ```
 
 ## Decisions log
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | Guardrails in the service layer, shared by REST + MCP + agent | One enforcement point; a judge on MCP Inspector cannot bypass what Omilo cannot |
+| 1 | Guardrails in the service layer, shared by REST + MCP + agent | One enforcement point; a judge on MCP Inspector cannot bypass what Milo cannot |
 | 2 | Identity from the Bearer token only; no tool accepts `user_id` | Per-user isolation is structural, not a check that can be forgotten |
 | 3 | Money as integer paise in DB, rupees at the API edge | No float totals; ₹2,000 threshold is exactly `200_000` paise |
 | 4 | Diet as a strictness ladder `jain ⊂ veg ⊂ eggetarian ⊂ nonveg` | One rank comparison per dish; easy to explain and test |
@@ -36,8 +36,8 @@ Omilo agent ───────/mcp──────► (loopback, user's tok
 | 16 | 10 canonical allergens + synonym normalization; unknown allergens kept and matched | A judge's `groundnut`/`gluten` still protects the user; never a 422 |
 | 17 | City aliases (`New Delhi`→Delhi, `SAS Nagar`→Mohali); unknown city accepted, search hints at the 6 | Eval token contract never fails on city spelling |
 | 18 | Simulator 20s/60s/180s/360s; confirmation TTL 5 min | Judges see status move in a demo; cancel window doesn't race |
-| 19 | Omilo LLM: Gemini Flash via OpenAI-compatible API; provider = 3 env vars | Swap to Groq/OpenRouter/NIM without code if rate-limited |
-| 20 | Omilo is a real MCP client of our own `/mcp`; confirmation gate in agent code (no place_order in the preview turn, no reconfirmed without a prior amount question) | "Ordering over MCP" is provable; a prompt-injected model still cannot skip the user's yes |
+| 19 | Milo LLM: Gemini Flash via OpenAI-compatible API; provider = 3 env vars | Swap to Groq/OpenRouter/NIM without code if rate-limited |
+| 20 | Milo is a real MCP client of our own `/mcp`; confirmation gate in agent code (no place_order in the preview turn, no reconfirmed without a prior amount question) | "Ordering over MCP" is provable; a prompt-injected model still cannot skip the user's yes |
 | 21 | Support/angry/attack handling: prompt playbook + secrets never in context + output redaction + rate limit + message cap | Assume the model gets fooled; make fooling it useless |
 
 ## Data model

@@ -136,7 +136,7 @@ def search_restaurants(
         out["available_cities"] = CITIES
         out["hint"] = (
             f"No restaurants found for city '{city}'. "
-            f"OxiEats serves: {', '.join(CITIES)}."
+            f"Omilo serves: {', '.join(CITIES)}."
         )
     return out
 

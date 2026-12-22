@@ -47,7 +47,7 @@ class RateLimiter:
         if len(hits) >= self.per_minute:
             raise AppError(
                 "RATE_LIMITED",
-                "Too many messages in a minute. Give Omilo a short breather.",
+                "Too many messages in a minute. Give Milo a short breather.",
                 status=429,
             )
         hits.append(now)
@@ -59,7 +59,7 @@ chat_rate_limiter = RateLimiter()
 def validate_message(message: str) -> str:
     message = (message or "").strip()
     if not message:
-        raise AppError("EMPTY_MESSAGE", "Say something to Omilo first.", status=422)
+        raise AppError("EMPTY_MESSAGE", "Say something to Milo first.", status=422)
     if len(message) > MAX_MESSAGE_CHARS:
         raise AppError(
             "MESSAGE_TOO_LONG",

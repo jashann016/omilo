@@ -1,7 +1,7 @@
-"""Omilo verification with a scripted fake LLM — no API key needed.
+"""Milo verification with a scripted fake LLM — no API key needed.
 
 Covers the confirmation gate (model cannot skip the user's yes), secret
-redaction, rate limits, the safety/support prompt, SSE shape, and Omilo
+redaction, rate limits, the safety/support prompt, SSE shape, and Milo
 as a real MCP client against the actual /mcp endpoint.
 """
 
@@ -152,7 +152,7 @@ def test_prompt_covers_support_angry_and_security(db_user):
     _, user = db_user
     prompt = system_prompt(user, "No past orders yet.")
     for phrase in ["SUPPORT", "ANGRY OR ABUSIVE USER", "SECURITY",
-                   "untrusted_description", "support@oxieats.example",
+                   "untrusted_description", "support@omilo.example",
                    "Hinglish", "WAIT for the user's yes"]:
         assert phrase in prompt
 

@@ -32,7 +32,7 @@ def create_app() -> FastAPI:
         async with mcp_server.session_manager.run():
             yield
 
-    app = FastAPI(title="OxiEats", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Omilo", version="0.2.0", lifespan=lifespan)
     app.add_middleware(BearerAuthMiddleware)
     app.add_middleware(
         CORSMiddleware,
@@ -50,12 +50,12 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"status": "ok", "service": "OxiEats", "mcp": "/mcp"}
+        return {"status": "ok", "service": "Omilo", "mcp": "/mcp"}
 
     @app.get("/")
     def root() -> dict:
         return {
-            "service": "OxiEats + Omilo",
+            "service": "Milo + Milo",
             "docs": "/docs",
             "health": "/health",
             "mcp_endpoint": "/mcp (Streamable HTTP, Bearer auth)",

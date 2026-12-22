@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+import { Fraunces, Inter } from "next/font/google";
+import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-display" });
+
+export const metadata: Metadata = {
+  title: "Omilo — Ask Milo to order your dinner",
+  description:
+    "Order food from any AI assistant over MCP, with diet and allergen guardrails enforced in code.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body className={`${inter.variable} ${fraunces.variable}`}>{children}</body>
+    </html>
+  );
+}

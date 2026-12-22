@@ -1,4 +1,4 @@
-"""Omilo as a real MCP client of our own /mcp endpoint.
+"""Milo as a real MCP client of our own /mcp endpoint.
 
 Same protocol, same Bearer token, same 8 tools as Claude Desktop or Cursor
 would use — so "ordering over MCP" is provable, not a shortcut. The raw

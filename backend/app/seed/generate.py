@@ -250,7 +250,7 @@ def seed_database(db: Session, reset: bool = False) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed OxiEats restaurants and dishes")
+    parser = argparse.ArgumentParser(description="Seed Omilo restaurants and dishes")
     parser.add_argument("--reset", action="store_true", help="wipe and re-seed")
     args = parser.parse_args()
     Base.metadata.create_all(bind=engine)

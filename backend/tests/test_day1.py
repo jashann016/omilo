@@ -109,7 +109,7 @@ def test_mcp_mount_requires_bearer_and_tools_see_user():
             "clientInfo": {"name": "day1-test", "version": "0.1"},
         })
         assert init.status_code == 200, init.text
-        assert init.json()["result"]["serverInfo"]["name"] == "OxiEats"
+        assert init.json()["result"]["serverInfo"]["name"] == "Omilo"
 
         tools = _mcp_call(client, token, "tools/list", {})
         assert [t["name"] for t in tools.json()["result"]["tools"]] == [

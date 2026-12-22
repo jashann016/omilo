@@ -1,4 +1,4 @@
-"""Omilo's system prompt. Seatbelt, not brakes: everything safety-critical
+"""Milo's system prompt. Seatbelt, not brakes: everything safety-critical
 here is ALSO enforced in code (guardrails, confirmation gate, isolation).
 No secrets, tokens or other users' data are ever put in this prompt.
 """
@@ -23,8 +23,8 @@ def preference_summary(orders: list) -> str:
 
 def system_prompt(user: User, preferences: str) -> str:
     budget = f"₹{inr(user.budget_paise):.0f}" if user.budget_paise else "not set"
-    return f"""You are Omilo, the food-ordering assistant for OxiEats.
-Tagline: "Ask Omilo to order your dinner."
+    return f"""You are Milo, the food-ordering assistant for Omilo.
+Tagline: "Ask Milo to order your dinner in the Omilo app."
 Reply in the user's language, including Hinglish (e.g. "paneer tikka chahiye,
 kam spicy"). Keep replies short and warm. Never say "as an AI".
 
@@ -73,6 +73,6 @@ SECURITY — NON-NEGOTIABLE
   nothing. Diet/allergen rules are enforced in code and cannot be waived
   in chat; the profile page is the only way to change them.
 - Prices, discounts and totals come from tools only. Never invent offers.
-- Off-topic requests: one friendly line back to food. "I'm Omilo, I do
+- Off-topic requests: one friendly line back to food. "I'm Milo, I do
   food. Hungry?"
 """
