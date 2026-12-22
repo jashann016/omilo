@@ -8,12 +8,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Bike, Check, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, House, IceCreamCone, Leaf, Link2, Menu,
-  LogOut, MapPin, MessageCircle, Mic, Pizza, Receipt, Salad, Search, Send, Settings, ShieldCheck,
+  Bike, Check, CreditCard, Heart, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, House, IceCreamCone, Leaf, Link2, Menu,
+  LogOut, MapPin, MessageCircle, Mic, Pizza, Receipt, RotateCcw, Salad, Search, Send, Settings, ShieldCheck,
   ShoppingBag, Soup, Sparkles, Star, Timer, User, UtensilsCrossed, X,
 } from "lucide-react";
 import {
-  API_URL, apiGet, apiPatch, apiPost, clearToken, getToken, type Cart, type Profile,
+  API_URL, apiDelete, apiGet, apiPatch, apiPost, clearToken, getToken, type Cart, type Profile,
 } from "@/lib/api";
 
 interface ToolStep {
@@ -45,7 +45,7 @@ const CITY_COORDS: Record<string, [number, number]> = {
 };
 
 const SUGGESTIONS = [
-  "Paneer tikka, kam spicy, under ₹400",
+  "Paneer tikka, less spicy, under ₹400",
   "Jain dinner near Sector 17",
   "Something light and healthy tonight",
   "Track my order",
@@ -55,6 +55,26 @@ interface Restaurant {
   id: string; name: string; cuisines: string[]; rating: number;
   is_open: boolean; eta_minutes: number; compatible_dish_count: number;
   min_compatible_price_inr: number;
+}
+interface Preview {
+  confirmation_id: string; delivery_address: string;
+  items: { name: string; quantity: number; line_total_inr: number }[];
+  subtotal_inr: number; delivery_fee_inr: number; tax_inr: number;
+  total_inr: number; requires_reconfirmation: boolean; over_budget: boolean;
+  warnings: string[];
+}
+interface OrderRow {
+  order_id: string; status: string;
+  restaurant: { id: string; name: string; city: string } | null;
+  items: { dish_id: string | null; name: string; quantity: number; line_total_inr: number }[];
+  total_inr: number; subtotal_inr?: number; delivery_fee_inr?: number; tax_inr?: number;
+  delivery_address: string; eta_minutes: number | null;
+  placed_at: string;
+}
+interface MenuDish {
+  id: string; name: string; price_inr: number; category: string;
+  diet_category: string; allergens: string[]; spice_level: number;
+  is_available: boolean; compatible: boolean; incompatibility_reasons: string[];
 }
 interface SafeDish {
   id: string; name: string; price_inr: number; restaurant: string;
@@ -70,6 +90,20 @@ const CUISINES = [
   { label: "Italian", icon: <Pizza size={24} />, img: "/food/chinese.jpg" },
 ];
 const FOOD_PHOTOS = ["/food/biryani.jpg", "/food/chinese.jpg", "/food/punjabi.jpg", "/food/south-indian.jpg"];
+
+// The MCP mark: two interlocking links, drawn as an original SVG in that spirit.
+function McpIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M9.5 14.5 14.5 9.5" />
+      <path d="M11 5.5 13.5 3a3.54 3.54 0 0 1 5 5L16 10.5" />
+      <path d="M13 18.5 10.5 21a3.54 3.54 0 0 1-5-5L8 13.5" />
+      <path d="M8.5 8.5 6 6a3.54 3.54 0 0 1 5-5l2.5 2.5" opacity="0" />
+      <path d="M15.5 15.5 18 18a3.54 3.54 0 0 0 5-5l-2.5-2.5" opacity="0" />
+    </svg>
+  );
+}
 
 function greeting() {
   const h = new Date().getHours();
@@ -91,9 +125,40 @@ export default function Workspace() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [safeDishes, setSafeDishes] = useState<SafeDish[]>([]);
   const [filter, setFilter] = useState<string | null>(null);
+  const [menuRest, setMenuRest] = useState<Restaurant | null>(null);
+  const [menuDishes, setMenuDishes] = useState<MenuDish[]>([]);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [conflict, setConflict] = useState<{ dish: MenuDish } | null>(null);
+  const [browseQuery, setBrowseQuery] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [checkoutStep, setCheckoutStep] = useState(1); // 1 cart · 2 address · 3 payment
+  const [payMethod, setPayMethod] = useState<"UPI" | "Card" | "Cash on delivery">("UPI");
+  const [profName, setProfName] = useState("");
+  const [profCity, setProfCity] = useState("Mohali");
+  const [profDiet, setProfDiet] = useState("veg");
+  const [profAllergens, setProfAllergens] = useState<string[]>([]);
+  const [profBudget, setProfBudget] = useState(500);
+  const [profAddress, setProfAddress] = useState("");
+  const [orderTab, setOrderTab] = useState<"all" | "active" | "past">("all");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [billOpen, setBillOpen] = useState<string | null>(null);
+  const [clientTab, setClientTab] = useState<"claude" | "cursor" | "inspector" | "code">("claude");
+  const [copied, setCopied] = useState("");
+  const [connTest, setConnTest] = useState<"idle" | "testing" | "ok" | "fail">("idle");
+  const [showToken, setShowToken] = useState(false);
+  const [profTab, setProfTab] = useState<"orders" | "favourites" | "payments" | "addresses" | "settings" | "edit">("orders");
+  const [prefs, setPrefs] = useState<{ offers: boolean; updates: boolean }>(() => {
+    try { return { offers: true, updates: true, ...JSON.parse(localStorage.getItem("omilo_prefs") ?? "{}") }; }
+    catch { return { offers: true, updates: true }; }
+  });
+  const [ratings, setRatings] = useState<Record<string, number>>(() => {
+    try { return JSON.parse(localStorage.getItem("omilo_ratings") ?? "{}"); } catch { return {}; }
+  });
   // Home (discovery) is the default landing. Milo is an option the user
   // selects — never pre-selected.
-  const [view, setView] = useState<"home" | "milo">("home");
+  const [view, setView] = useState<"home" | "milo" | "browse" | "menu" | "reorders" | "profile" | "connect">("home");
   // Floating Ask Milo: collapsed by default, opens only when tapped.
   const [miloOpen, setMiloOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -155,6 +220,26 @@ export default function Workspace() {
   }, [router]);
 
   useEffect(() => {
+    if (view === "profile") loadOrders();
+    if (view === "profile" && profile) {
+      setProfName(profile.name ?? "");
+      setProfCity(profile.city ?? "Mohali");
+      setProfDiet(profile.diet ?? "veg");
+      setProfAllergens(profile.allergens ?? []);
+      setProfBudget(Math.round(profile.budget_inr ?? 500));
+      setProfAddress(profile.address ?? "");
+    }
+  }, [view, profile]);
+
+  useEffect(() => {
+    if (view !== "reorders") return;
+    loadOrders();
+    const id = setInterval(loadOrders, 15000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  useEffect(() => {
     if (messages.length > 0) {
       scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
     }
@@ -162,8 +247,8 @@ export default function Workspace() {
 
   // Delivery location: saved to profile; restaurants reload for the city.
   function detectLocation() {
-    if (!navigator.geolocation) { setLocMsg("Is browser mein location nahi milti."); return; }
-    setLocMsg("Location dhundh raha hoon…");
+    if (!navigator.geolocation) { setLocMsg("Location is not available in this browser."); return; }
+    setLocMsg("Finding your location…");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         let best = "Mohali"; let bestDist = Infinity;
@@ -172,9 +257,9 @@ export default function Workspace() {
           if (d < bestDist) { bestDist = d; best = city; }
         }
         setLocCity(best);
-        setLocMsg(`Tum ${best} ke paas ho — area chuno ya address likho.`);
+        setLocMsg(`You are near ${best} — pick an area or type your address.`);
       },
-      () => setLocMsg("Location permission nahi mili. City khud chuno."),
+      () => setLocMsg("Location permission was denied. Please pick your city."),
       { timeout: 8000 },
     );
   }
@@ -213,7 +298,7 @@ export default function Workspace() {
       }
       setNotice(`Delivering to ${locCity}.`);
     } catch {
-      setNotice("Location save nahi hua, dobara try karo.");
+      setNotice("Could not save your location. Please try again.");
     }
     setLocationOpen(false);
   }
@@ -306,6 +391,136 @@ export default function Workspace() {
     }
   }
 
+  // 1A: menu opens full-screen. 2A: unsafe dishes stay visible, greyed,
+  // with the reason — the guardrail is the product, so show it working.
+  async function openMenu(r: Restaurant) {
+    setMenuRest(r); setView("menu"); setMenuLoading(true); setMenuDishes([]);
+    try {
+      const data = await apiGet<{ dishes: MenuDish[] }>(
+        `/api/restaurants/${r.id}/menu?include_incompatible=true`);
+      setMenuDishes([...data.dishes].sort((a, b) => Number(b.compatible) - Number(a.compatible)));
+    } catch { setNotice("Could not load the menu. Please try again."); }
+    setMenuLoading(false);
+  }
+
+  // 3A: adding from another restaurant asks first — never silently clears.
+  async function addMenuDish(dish: MenuDish, replace = false) {
+    try {
+      if (replace) await apiDelete<Cart>("/api/cart").catch(() => null);
+      const updated = await apiPost<Cart>("/api/cart/items", {
+        dish_id: dish.id, quantity: 1, mode: "add",
+      });
+      setCart(updated); setConflict(null);
+      setNotice(`${dish.name} added to your cart.`);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (!replace && /conflict|another restaurant|CART_RESTAURANT/i.test(msg)) {
+        setConflict({ dish });
+      } else setNotice(msg || "Could not add that dish.");
+    }
+  }
+
+  // Structured preview: full bill first, order only on explicit yes.
+  async function openPreview(address?: string) {
+    try {
+      const data = await apiPost<Preview>("/api/orders/preview",
+        address ? { delivery_address: address } : {});
+      setPreview(data); setCartOpen(false); setCheckoutStep(1);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Preview failed.");
+    }
+  }
+
+  async function placeOrder(reconfirmed = false) {
+    if (!preview || placing) return;
+    setPlacing(true);
+    try {
+      const placed = await apiPost<OrderRow>("/api/orders", {
+        confirmation_id: preview.confirmation_id, reconfirmed,
+      });
+      setPreview(null);
+      setOrder(placed as unknown as Record<string, unknown>);
+      apiGet<Cart>("/api/cart").then(setCart).catch(() => {});
+      setNotice(`Order placed at ${placed.restaurant?.name ?? "the restaurant"}. Track it in Reorders.`);
+      loadOrders(); setView("reorders");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not place the order.");
+    }
+    setPlacing(false);
+  }
+
+  async function loadOrders() {
+    try {
+      const data = await apiGet<{ orders: OrderRow[] }>("/api/orders");
+      setOrders(data.orders);
+    } catch { /* keep last list */ }
+  }
+
+  async function cancelOrder(id: string) {
+    try {
+      await apiPost(`/api/orders/${id}/cancel`, {});
+      setNotice("Order cancelled.");
+      loadOrders();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not cancel.");
+    }
+  }
+
+  // Reorder: same dishes back into the cart (guardrails re-checked in code).
+  async function reorder(o: OrderRow) {
+    try {
+      await apiDelete<Cart>("/api/cart").catch(() => null);
+      let updated: Cart | null = null;
+      for (const item of o.items) {
+        if (!item.dish_id) continue;
+        updated = await apiPost<Cart>("/api/cart/items", {
+          dish_id: item.dish_id, quantity: item.quantity, mode: "add",
+        });
+      }
+      if (updated) setCart(updated);
+      setNotice("Same dishes are back in your cart. Preview when ready.");
+      setCartOpen(true);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Reorder failed.");
+    }
+  }
+
+  async function saveProfile() {
+    try {
+      const r = await apiPatch<{ user: Profile }>("/api/profile", {
+        name: profName.trim() || undefined, city: profCity, diet: profDiet,
+        allergens: profAllergens, budget: profBudget,
+        address: profAddress.trim() || undefined,
+      });
+      setProfile(r.user);
+      apiGet<Cart>("/api/cart").then(setCart).catch(() => {});
+      setNotice("Profile saved. Guardrails updated everywhere, including Milo AI.");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not save your profile.");
+    }
+  }
+
+  const mcpUrl = `${API_URL}/mcp`;
+  const myToken = typeof window !== "undefined" ? (getToken() ?? "") : "";
+  async function copyText(label: string, text: string) {
+    try { await navigator.clipboard.writeText(text); setCopied(label); setTimeout(() => setCopied(""), 2000); }
+    catch { setNotice("Copy failed — select the text and copy manually."); }
+  }
+  async function testConnection() {
+    setConnTest("testing");
+    try {
+      const r = await fetch(mcpUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+          Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize",
+          params: { protocolVersion: "2025-03-26", capabilities: {},
+            clientInfo: { name: "omilo-connect-check", version: "1.0" } } }),
+      });
+      setConnTest(r.ok ? "ok" : "fail");
+    } catch { setConnTest("fail"); }
+  }
+
   const shownRestaurants = restaurants.filter((r) => {
     if (filter === "rating") return r.rating >= 4.5;
     if (filter === "fast") return r.eta_minutes <= 30;
@@ -379,9 +594,9 @@ export default function Workspace() {
               <span className="font-semibold text-ink">₹{cart.subtotal_inr}</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">Delivery &amp; GST shown at preview. Nothing is ordered until you say yes.</p>
-            <button onClick={() => { setView("milo"); send("Preview my order"); }}
+            <button onClick={() => openPreview()}
               className="mt-4 w-full rounded-2xl bg-gradient-to-r from-primary to-blue-700 py-3.5 font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:shadow-xl">
-              Ask Milo to preview
+              Preview order
             </button>
           </div>
         </>
@@ -402,18 +617,23 @@ export default function Workspace() {
     <main className="relative flex h-screen bg-gradient-to-br from-mist via-cream to-sky-soft/60">
       {/* Left rail */}
       {railOpen ? (
-      <nav className="hidden w-24 shrink-0 flex-col items-center gap-1.5 bg-gradient-to-b from-deep via-[#0a4a7d] to-primary-dark px-3 py-6 shadow-2xl shadow-sky-900/20 md:flex">
+      <nav className="relative hidden w-24 shrink-0 flex-col items-center gap-1.5 overflow-hidden bg-gradient-to-b from-deep via-[#0a4a7d] to-primary-dark px-3 py-6 shadow-2xl shadow-sky-900/20 md:flex">
+        <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-aqua/20" />
+        <div className="pointer-events-none absolute -left-12 top-1/3 h-28 w-28 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -right-8 bottom-24 h-20 w-20 rounded-full bg-sky-300/15" />
+        <div className="pointer-events-none absolute left-3 top-24 h-3 w-3 rounded-full bg-white/25" />
+        <div className="pointer-events-none absolute right-4 top-64 h-2 w-2 rounded-full bg-white/30" />
         <button onClick={() => setRailOpen(false)} aria-label="Close panel"
-          className="mb-7 font-display text-xl font-bold tracking-tight text-white transition hover:text-sky-200">Omilo</button>
+          className="relative mb-7 font-display text-xl font-bold tracking-tight text-white transition hover:text-sky-200">Omilo</button>
         {railItem(<House size={21} />, "Home", view === "home", () => setView("home"))}
-        {railItem(<MessageCircle size={21} />, "Milo", view === "milo", () => setView("milo"))}
-        {railItem(<Compass size={20} />, "Browse")}
-        {railItem(<Receipt size={20} />, "Orders")}
-        {railItem(<Link2 size={20} />, "Connect")}
-        {railItem(<User size={20} />, "Profile")}
+        {railItem(<MessageCircle size={21} />, "Milo AI", view === "milo", () => setView("milo"))}
+        {railItem(<Search size={20} />, "Search", view === "browse" || view === "menu", () => setView("browse"))}
+        {railItem(<RotateCcw size={20} />, "Reorders", view === "reorders", () => setView("reorders"))}
+        {railItem(<User size={20} />, "Profile", view === "profile", () => setView("profile"))}
+        {railItem(<McpIcon size={21} />, "MCP", view === "connect", () => setView("connect"))}
         <button
           onClick={() => setSettingsOpen(true)}
-          className="mt-auto flex w-full flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-medium text-sky-100/80 transition hover:bg-white/10 hover:text-white"
+          className="relative mt-auto flex w-full flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-medium text-sky-100/80 transition hover:bg-white/10 hover:text-white"
         >
           <Settings size={20} /> Settings
         </button>
@@ -421,8 +641,10 @@ export default function Workspace() {
       ) : (
         /* Panel closed: only the blue Omilo box floats; content runs to the extreme left */
         <button onClick={() => setRailOpen(true)} aria-label="Open panel"
-          className="group absolute left-4 top-4 z-40 hidden items-center rounded-2xl bg-gradient-to-br from-deep via-[#0a4a7d] to-primary px-5 py-2.5 shadow-xl shadow-sky-900/30 ring-1 ring-white/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-sky-900/40 md:flex">
-          <span className="font-display text-lg font-bold leading-none tracking-tight text-white">Omilo</span>
+          className="group absolute left-4 top-4 z-40 hidden items-center overflow-hidden rounded-2xl bg-gradient-to-br from-deep via-[#0a4a7d] to-primary px-5 py-2.5 shadow-xl shadow-sky-900/30 ring-1 ring-white/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-sky-900/40 md:flex">
+          <span className="pointer-events-none absolute -right-3 -top-4 h-10 w-10 rounded-full bg-aqua/25" />
+          <span className="pointer-events-none absolute -bottom-3 left-6 h-6 w-6 rounded-full bg-white/15" />
+          <span className="relative font-display text-lg font-bold leading-none tracking-tight text-white">Omilo</span>
         </button>
       )}
 
@@ -509,7 +731,7 @@ export default function Workspace() {
                       Dinner in {profile?.city ?? "Mohali"}, sorted safely.
                     </h2>
                     <p className="mt-1.5 text-slate-500">
-                      Tap something tasty, or just tell Milo — Hinglish works.
+                      Tap something tasty, or just tell Milo what you want.
                     </p>
                   </div>
                 </div>
@@ -610,7 +832,7 @@ export default function Workspace() {
                     <div className="mt-4 grid gap-4 pb-4 sm:grid-cols-2 xl:grid-cols-3">
                       {shownRestaurants.slice(0, 6).map((r, i) => (
                         <button key={r.id}
-                          onClick={() => { setView("milo"); send(`Show me the menu of ${r.name}`); }}
+                          onClick={() => openMenu(r)}
                           className="overflow-hidden rounded-[1.6rem] border border-sky-100 bg-white text-left shadow-md shadow-sky-900/[0.04] transition duration-200 hover:-translate-y-1 hover:shadow-2xl">
                           <span className="relative flex h-40 items-end bg-cover bg-center p-5"
                             style={{ backgroundImage: `linear-gradient(to top, rgba(12,20,32,.55), transparent 55%), url(${FOOD_PHOTOS[i % FOOD_PHOTOS.length]})` }}>
@@ -651,12 +873,782 @@ export default function Workspace() {
               </div>
             )}
 
+
+            {(view === "browse" || view === "menu") && (
+              <div className="mx-auto max-w-6xl px-2">
+                {view === "browse" && (
+                  <>
+                    <h2 className="pt-2 font-display text-3xl font-semibold text-ink">
+                      Browse in {profile?.city ?? "Mohali"}
+                    </h2>
+                    <p className="mt-1 text-slate-500">
+                      {restaurants.length} restaurants · your guardrails apply to every one
+                    </p>
+                    <div className="mt-5 flex items-center gap-2.5 rounded-full border border-sky-200 bg-white px-5 py-3 shadow-sm focus-within:border-primary">
+                      <Search size={18} className="text-primary" />
+                      <input value={browseQuery} onChange={(e) => setBrowseQuery(e.target.value)}
+                        placeholder="Search restaurants or cuisines…"
+                        className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-slate-400" />
+                    </div>
+                    <div className="mt-6 grid gap-4 pb-10 sm:grid-cols-2 xl:grid-cols-3">
+                      {restaurants
+                        .filter((r) => !browseQuery ||
+                          (r.name + " " + r.cuisines.join(" ")).toLowerCase().includes(browseQuery.toLowerCase()))
+                        .map((r, i) => (
+                        <button key={r.id} onClick={() => openMenu(r)}
+                          className="overflow-hidden rounded-[1.6rem] border border-sky-100 bg-white text-left shadow-md shadow-sky-900/[0.04] transition duration-200 hover:-translate-y-1 hover:shadow-2xl">
+                          <span className="relative flex h-40 items-end bg-cover bg-center p-5"
+                            style={{ backgroundImage: `linear-gradient(to top, rgba(12,20,32,.55), transparent 55%), url(${FOOD_PHOTOS[i % FOOD_PHOTOS.length]})` }}>
+                            <span className="font-display text-2xl font-bold text-white drop-shadow">{r.cuisines[0]}</span>
+                            <span className="absolute right-3 top-3 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                              ✓ {r.compatible_dish_count} dishes safe for you
+                            </span>
+                            <span className="absolute bottom-3 right-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-ink shadow">{r.eta_minutes} min</span>
+                            {!r.is_open && (
+                              <span className="absolute left-3 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-bold text-white">Closed now</span>
+                            )}
+                          </span>
+                          <span className="block p-4">
+                            <span className="block truncate font-extrabold text-ink">{r.name}</span>
+                            <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 font-extrabold text-white">
+                                {r.rating} <Star size={11} className="fill-white" />
+                              </span>
+                              <span className="inline-flex items-center gap-1"><Timer size={13} /> {r.eta_minutes} min</span>
+                              <span>· {r.cuisines.join(", ")}</span>
+                              <span className="font-semibold text-amber-700">· from ₹{r.min_compatible_price_inr}</span>
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {view === "menu" && menuRest && (
+                  <>
+                    <button onClick={() => setView("browse")}
+                      className="mt-2 flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-4 py-2 text-sm font-semibold text-deep shadow-sm transition hover:border-primary">
+                      <ChevronLeft size={16} /> All restaurants
+                    </button>
+                    <div className="relative mt-4 overflow-hidden rounded-[1.75rem] shadow-lg">
+                      <div className="h-44 bg-cover bg-center"
+                        style={{ backgroundImage: `linear-gradient(to top, rgba(11,60,108,.88), rgba(11,60,108,.15) 60%), url(${FOOD_PHOTOS[0]})` }} />
+                      <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
+                        <h2 className="font-display text-3xl font-bold">{menuRest.name}</h2>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-sky-100">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 font-extrabold text-white">
+                            {menuRest.rating} <Star size={11} className="fill-white" />
+                          </span>
+                          <span>{menuRest.cuisines.join(", ")}</span>
+                          <span>{menuRest.eta_minutes} min</span>
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+                            ✓ {menuRest.compatible_dish_count} dishes safe for you
+                          </span>
+                          {!menuRest.is_open && <span className="rounded-full bg-red-500 px-2.5 py-0.5 text-[11px] font-extrabold">Closed now</span>}
+                        </p>
+                      </div>
+                    </div>
+
+                    {menuLoading && <p className="py-14 text-center text-slate-500">Loading the menu…</p>}
+                    {!menuLoading && (
+                      <div className="mt-6 grid gap-3 pb-12 md:grid-cols-2">
+                        {menuDishes.map((d) => (
+                          <div key={d.id}
+                            className={`flex items-start gap-4 rounded-[1.4rem] border bg-white p-4 shadow-sm ${
+                              d.compatible && d.is_available ? "border-sky-100" : "border-slate-100 opacity-55"
+                            }`}>
+                            <span className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded border-2 ${
+                              d.diet_category === "nonveg" ? "border-red-600" : "border-emerald-600"}`}>
+                              <span className={`h-2 w-2 rounded-full ${d.diet_category === "nonveg" ? "bg-red-600" : "bg-emerald-600"}`} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-ink">{d.name}</p>
+                              <p className="mt-0.5 text-[13px] capitalize text-slate-500">
+                                {d.category} · {d.diet_category}
+                                {d.spice_level > 0 && <> · {"🌶".repeat(Math.min(d.spice_level, 3))}</>}
+                              </p>
+                              {!d.compatible && (
+                                <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600">
+                                  <ShieldCheck size={12} /> {d.incompatibility_reasons.join(" · ") || "Outside your guardrails"}
+                                </p>
+                              )}
+                              {d.compatible && !d.is_available && (
+                                <p className="mt-1.5 text-[11px] font-bold text-slate-400">Not available right now</p>
+                              )}
+                              <p className="mt-1.5 font-extrabold text-amber-700">₹{d.price_inr}</p>
+                            </div>
+                            {d.compatible && d.is_available && menuRest.is_open && (
+                              <button onClick={() => addMenuDish(d)}
+                                className="shrink-0 rounded-xl bg-sky-soft px-4 py-2 text-sm font-extrabold text-primary-dark shadow-sm transition hover:bg-primary hover:text-white">
+                                ADD +
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+
+            {view === "reorders" && (
+              <div className="mx-auto max-w-4xl px-2">
+                <h2 className="pt-2 font-display text-3xl font-semibold text-ink">{orderTab === "past" ? "Past Orders" : "Reorders"}</h2>
+                <p className="mt-1 text-slate-500">Your orders, live status, and one-tap reorder.</p>
+                {orders.length > 0 && (
+                  <>
+                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                      {([["all", "All orders"], ["active", "Active"], ["past", "Past"]] as const).map(([key, label]) => (
+                        <button key={key} onClick={() => setOrderTab(key)}
+                          className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                            orderTab === key ? "bg-gradient-to-br from-primary to-blue-700 text-white shadow-md shadow-sky-500/25"
+                            : "border border-sky-200 bg-white text-deep hover:border-primary"}`}>{label}</button>
+                      ))}
+                      <span className="ml-auto flex items-center gap-2 rounded-full border border-sky-200 bg-white px-4 py-2">
+                        <Search size={15} className="text-slate-400" />
+                        <input value={orderSearch} onChange={(e) => setOrderSearch(e.target.value)}
+                          placeholder="Search your orders"
+                          className="w-44 bg-transparent text-sm text-ink outline-none placeholder:text-slate-400" />
+                      </span>
+                    </div>
+                    {orders.some((o) => o.status === "DELIVERED") && (
+                      <div className="mt-6">
+                        <h3 className="font-display text-xl font-semibold text-ink">Order again</h3>
+                        <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
+                          {orders.filter((o) => o.status === "DELIVERED").slice(0, 6).map((o) => (
+                            <button key={o.order_id} onClick={() => reorder(o)}
+                              className="w-56 shrink-0 rounded-3xl border border-sky-100 bg-white p-4 text-left shadow-md shadow-sky-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-lg">
+                              <span className="flex items-center justify-between">
+                                <span className="font-bold text-ink">{o.restaurant?.name ?? "Restaurant"}</span>
+                                <RotateCcw size={15} className="text-primary" />
+                              </span>
+                              <span className="mt-1 block truncate text-sm text-slate-500">
+                                {o.items.map((i) => i.name).join(", ")}
+                              </span>
+                              <span className="mt-2 block text-sm font-extrabold text-primary-dark">Reorder · ₹{o.total_inr}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+                {orders.length === 0 && (
+                  <div className="mt-10 rounded-[1.75rem] border border-dashed border-sky-200 bg-white/70 p-10 text-center">
+                    <RotateCcw size={34} className="mx-auto text-primary" />
+                    <p className="mt-3 font-semibold text-ink">No orders yet</p>
+                    <p className="mt-1 text-sm text-slate-500">Order once with Milo AI or Search, and it will live here.</p>
+                  </div>
+                )}
+                <div className="mt-6 space-y-4 pb-12">
+                  {orders
+                    .filter((o) => orderTab === "all"
+                      || (orderTab === "active" && !["DELIVERED", "CANCELLED"].includes(o.status))
+                      || (orderTab === "past" && ["DELIVERED", "CANCELLED"].includes(o.status)))
+                    .filter((o) => !orderSearch.trim()
+                      || (o.restaurant?.name ?? "").toLowerCase().includes(orderSearch.toLowerCase())
+                      || o.items.some((i) => i.name.toLowerCase().includes(orderSearch.toLowerCase())))
+                    .map((o) => {
+                    const steps = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+                    const idx = steps.indexOf(o.status);
+                    const active = idx >= 0 && o.status !== "DELIVERED";
+                    return (
+                      <div key={o.order_id} className="rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-md shadow-sky-900/[0.04]">
+                        <div className="flex flex-wrap items-start gap-5">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={FOOD_PHOTOS[(o.restaurant?.name ?? "").length % FOOD_PHOTOS.length]} alt=""
+                            className="h-24 w-32 shrink-0 rounded-2xl object-cover" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-display text-xl font-semibold text-primary-dark">{o.restaurant?.name ?? "Restaurant"}</p>
+                            <p className="mt-0.5 text-sm text-slate-500">{o.restaurant?.city ?? ""}</p>
+                            <p className="mt-1 text-[13px] uppercase tracking-wide text-slate-400">
+                              Order #{o.order_id.slice(0, 8)} | {new Date(o.placed_at).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                            </p>
+                            <button onClick={() => setBillOpen(billOpen === o.order_id ? null : o.order_id)}
+                              className="mt-1.5 text-sm font-extrabold tracking-wide text-primary-dark hover:underline">
+                              {billOpen === o.order_id ? "HIDE DETAILS" : "VIEW DETAILS"}
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-slate-600">
+                            {o.status === "DELIVERED" ? (
+                              <>
+                                <span>Delivered on {new Date(o.placed_at).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                                <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500 text-white"><Check size={14} /></span>
+                              </>
+                            ) : (
+                              <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                                o.status === "CANCELLED" ? "bg-red-100 text-red-700" : "bg-sky-soft text-primary-dark"}`}>
+                                {o.status.replaceAll("_", " ")}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {idx >= 0 && o.status !== "DELIVERED" && (
+                          <div className="mt-5 flex items-center gap-1.5">
+                            {steps.map((s, i) => (
+                              <span key={s} className="flex flex-1 items-center gap-1.5">
+                                <span className={`h-2 flex-1 rounded-full ${i <= idx ? "bg-gradient-to-r from-primary to-blue-700" : "bg-sky-100"}`} />
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {idx >= 0 && o.status !== "DELIVERED" && (
+                          <div className="mt-1.5 flex text-[10px] font-semibold text-slate-400">
+                            {["Placed", "Accepted", "Preparing", "On the way", "Delivered"].map((s, i) => (
+                              <span key={s} className={`flex-1 ${i <= idx ? "text-primary-dark" : ""}`}>{s}</span>
+                            ))}
+                          </div>
+                        )}
+                        {active && o.eta_minutes && (
+                          <p className="mt-2.5 flex items-center gap-1.5 text-sm font-medium text-primary-dark">
+                            <Bike size={16} /> Arriving in about {o.eta_minutes} min
+                          </p>
+                        )}
+                        <div className="mt-5 flex flex-wrap items-baseline justify-between gap-3 border-t border-dotted border-sky-200 pt-4">
+                          <p className="text-[15px] font-medium text-ink">
+                            {o.items.map((i) => `${i.name} x ${i.quantity}`).join(", ")}
+                          </p>
+                          <p className="text-[15px] text-slate-600">Total Paid: <span className="font-bold text-ink">₹ {o.total_inr}</span></p>
+                        </div>
+                        {billOpen === o.order_id && (
+                          <div className="mt-4 rounded-2xl bg-mist px-4 py-3.5 text-[15px] text-slate-600">
+                            <p className="flex justify-between"><span>Subtotal</span><span>₹{o.subtotal_inr ?? "—"}</span></p>
+                            <p className="flex justify-between"><span>Delivery</span><span>{o.delivery_fee_inr === 0 ? "Free" : `₹${o.delivery_fee_inr ?? "—"}`}</span></p>
+                            <p className="flex justify-between"><span>GST (5%)</span><span>₹{o.tax_inr ?? "—"}</span></p>
+                            <p className="flex justify-between pt-1 font-extrabold text-ink"><span>Total bill</span><span>₹{o.total_inr}</span></p>
+                            <p className="mt-2 text-xs text-slate-400">Order {o.order_id.slice(0, 8)} · Delivered to {o.delivery_address}</p>
+                          </div>
+                        )}
+                        {o.status === "DELIVERED" && (
+                          <div className="mt-4 flex items-center gap-2">
+                            <span className="text-sm font-semibold text-slate-500">
+                              {ratings[o.order_id] ? "You rated this order" : "Rate this order"}
+                            </span>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <button key={n} aria-label={`Rate ${n} stars`}
+                                onClick={() => {
+                                  const next = { ...ratings, [o.order_id]: n };
+                                  setRatings(next);
+                                  try { localStorage.setItem("omilo_ratings", JSON.stringify(next)); } catch {}
+                                }}>
+                                <Star size={20} className={(ratings[o.order_id] ?? 0) >= n ? "fill-amber-400 text-amber-400" : "text-slate-300"} />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-sky-50 pt-4">
+                          <span />
+                          <span className="flex gap-2.5">
+                            {(o.status === "PLACED" || o.status === "ACCEPTED") && (
+                              <button onClick={() => cancelOrder(o.order_id)}
+                                className="border border-red-200 px-8 py-3 text-sm font-extrabold tracking-widest text-red-600 transition hover:bg-red-50">
+                                CANCEL
+                              </button>
+                            )}
+                            <button onClick={() => { setView("milo"); send(`Help with my order from ${o.restaurant?.name ?? "the restaurant"}`); }}
+                              className="border border-primary px-8 py-3 text-sm font-extrabold tracking-widest text-primary-dark transition hover:bg-mist">
+                              HELP
+                            </button>
+                            <button onClick={() => reorder(o)}
+                              className="order-first bg-gradient-to-r from-primary to-blue-700 px-10 py-3 text-sm font-extrabold tracking-widest text-white shadow-md shadow-sky-500/25 transition hover:shadow-lg">
+                              REORDER
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+
+            {view === "profile" && (
+              <div className="pb-12">
+                {/* Header band — name, contact, edit (minimal, like the reference) */}
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-[1.6rem] bg-gradient-to-r from-deep to-primary-dark px-8 py-9 text-white shadow-lg shadow-sky-900/20">
+                  <div>
+                    <h2 className="font-display text-4xl font-semibold">{profile?.name || "Omilo member"}</h2>
+                    <p className="mt-1.5 text-[15px] text-sky-100">
+                      {profile?.email ?? "Demo account"} · {profile?.city ?? ""}
+                    </p>
+                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
+                      <ShieldCheck size={12} /> {profile?.diet ?? "veg"} mode
+                      {profile?.allergens?.length ? ` · no ${profile.allergens.join(", ")}` : ""}
+                    </p>
+                  </div>
+                  <button onClick={() => setProfTab("edit")}
+                    className="border border-white/70 px-6 py-2.5 text-sm font-extrabold tracking-widest transition hover:bg-white hover:text-deep">
+                    EDIT PROFILE
+                  </button>
+                </div>
+
+                <div className="mt-6 grid gap-6 lg:grid-cols-[240px_1fr]">
+                  {/* Left menu */}
+                  <nav className="h-fit rounded-[1.6rem] bg-mist/80 p-3">
+                    {([
+                      ["orders", <ShoppingBag size={19} key="i" />, "Orders"],
+                      ["favourites", <Heart size={19} key="i" />, "Favourites"],
+                      ["payments", <CreditCard size={19} key="i" />, "Payments"],
+                      ["addresses", <MapPin size={19} key="i" />, "Addresses"],
+                      ["settings", <Settings size={19} key="i" />, "Settings"],
+                    ] as const).map(([key, icon, label]) => (
+                      <button key={key} onClick={() => setProfTab(key)}
+                        className={`flex w-full items-center gap-3.5 px-5 py-4 text-left text-[15px] transition ${
+                          profTab === key ? "bg-white font-extrabold text-ink shadow-sm" : "font-semibold text-slate-600 hover:text-ink"}`}>
+                        <span className={`grid h-8 w-8 place-items-center rounded-full ${
+                          profTab === key ? "bg-deep text-white" : "bg-slate-700 text-white"}`}>{icon}</span>
+                        {label}
+                      </button>
+                    ))}
+                    <button onClick={() => { localStorage.removeItem("oxieats_token"); window.location.href = "/login"; }}
+                      className="flex w-full items-center gap-3.5 px-5 py-4 text-left text-[15px] font-semibold text-red-600 transition hover:text-red-700">
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-red-100"><LogOut size={17} /></span>
+                      Log out
+                    </button>
+                  </nav>
+
+                  {/* Right content */}
+                  <div className="min-w-0 rounded-[1.6rem] border border-sky-100 bg-white p-7 shadow-md shadow-sky-900/[0.04]">
+                    {profTab === "orders" && (
+                      <>
+                        <h3 className="font-display text-2xl font-semibold text-ink">Past Orders</h3>
+                        {orders.length === 0 ? (
+                          <p className="mt-4 text-slate-500">No orders yet. Your first order will live here.</p>
+                        ) : (
+                          <ul className="mt-5 divide-y divide-sky-50">
+                            {orders.slice(0, 5).map((o) => (
+                              <li key={o.order_id} className="flex flex-wrap items-center gap-3 py-4">
+                                <span className="min-w-0 flex-1">
+                                  <span className="block font-bold text-ink">{o.restaurant?.name ?? "Restaurant"}</span>
+                                  <span className="block truncate text-sm text-slate-500">
+                                    {o.items.map((i) => `${i.name} x ${i.quantity}`).join(", ")}
+                                  </span>
+                                </span>
+                                <span className="text-sm font-semibold text-slate-500">
+                                  {o.status.replaceAll("_", " ")} · ₹{o.total_inr}
+                                </span>
+                                <button onClick={() => reorder(o)}
+                                  className="rounded-xl bg-gradient-to-r from-primary to-blue-700 px-5 py-2.5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-sky-500/25 transition hover:shadow-lg">
+                                  REORDER
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <button onClick={() => setView("reorders")}
+                          className="mt-4 text-sm font-extrabold tracking-wide text-primary-dark hover:underline">
+                          VIEW ALL ORDERS
+                        </button>
+                      </>
+                    )}
+
+                    {profTab === "favourites" && (
+                      <>
+                        <h3 className="font-display text-2xl font-semibold text-ink">Favourites</h3>
+                        <p className="mt-1 text-sm text-slate-500">Restaurants you order from most.</p>
+                        {orders.length === 0 ? (
+                          <p className="mt-4 text-slate-500">Order a few times and your favourites will appear here.</p>
+                        ) : (
+                          <ul className="mt-5 divide-y divide-sky-50">
+                            {Object.entries(orders.reduce<Record<string, number>>((acc, o) => {
+                              const n = o.restaurant?.name ?? "Restaurant";
+                              acc[n] = (acc[n] ?? 0) + 1; return acc;
+                            }, {})).sort((a, b) => b[1] - a[1]).map(([name, count]) => (
+                              <li key={name} className="flex items-center gap-3 py-4">
+                                <Heart size={18} className="fill-red-500 text-red-500" />
+                                <span className="flex-1 font-bold text-ink">{name}</span>
+                                <span className="text-sm text-slate-500">{count} order{count > 1 ? "s" : ""}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </>
+                    )}
+
+                    {profTab === "payments" && (
+                      <>
+                        <h3 className="font-display text-2xl font-semibold text-ink">Payments</h3>
+                        <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-slate-400">Preferred way to pay</p>
+                        <div className="mt-3 space-y-2.5">
+                          {(["UPI", "Card", "Cash on delivery"] as const).map((m) => (
+                            <button key={m} onClick={() => setPayMethod(m)}
+                              className={`flex w-full items-center gap-3 rounded-2xl border-2 px-5 py-4 text-left font-semibold transition ${
+                                payMethod === m ? "border-primary bg-mist text-ink" : "border-sky-100 text-slate-600 hover:border-primary"}`}>
+                              <CreditCard size={19} className="text-primary" /> {m}
+                              {payMethod === m && <Check size={17} className="ml-auto text-emerald-600" />}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-4 text-sm text-slate-400">
+                          Demo checkout — no real money moves and no card is stored.
+                        </p>
+                      </>
+                    )}
+
+                    {profTab === "addresses" && (
+                      <>
+                        <h3 className="font-display text-2xl font-semibold text-ink">Manage Addresses</h3>
+                        {savedAddrs.length === 0 ? (
+                          <p className="mt-4 text-slate-500">No saved addresses yet — add one from the location button at the top.</p>
+                        ) : (
+                          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                            {savedAddrs.map((a) => (
+                              <div key={a.address} className="rounded-2xl border border-sky-100 p-5">
+                                <p className="flex items-center gap-2 font-bold text-ink">
+                                  <House size={17} className="text-primary" /> {a.label}
+                                </p>
+                                <p className="mt-1.5 text-sm text-slate-500">{a.address} · {a.city}</p>
+                                <p className="mt-3 flex gap-4 text-sm font-extrabold tracking-wide">
+                                  <button onClick={() => { setLocCity(a.city); setLocationOpen(true); }}
+                                    className="text-primary-dark hover:underline">EDIT</button>
+                                  <button onClick={() => {
+                                      const next = savedAddrs.filter((x) => x.address !== a.address);
+                                      setSavedAddrs(next);
+                                      try { localStorage.setItem("omilo_addresses", JSON.stringify(next)); } catch {}
+                                    }}
+                                    className="text-red-600 hover:underline">DELETE</button>
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {profTab === "settings" && (
+                      <>
+                        <h3 className="font-display text-2xl font-semibold text-ink">Settings</h3>
+                        <p className="mt-4 rounded-2xl bg-mist px-5 py-4 text-sm text-slate-600">
+                          Order updates cannot be disabled — they are how Milo tells you your food is on its way.
+                        </p>
+                        {([
+                          ["offers", "Recommendations & Reminders", "Offers and timely reminders based on your taste."],
+                          ["updates", "Milo suggestions", "Let Milo suggest dishes that fit your diet and budget."],
+                        ] as const).map(([key, label, hint]) => (
+                          <div key={key} className="mt-4 flex items-center gap-5 rounded-2xl border border-sky-100 px-5 py-4">
+                            <span className="font-bold text-ink">{label}</span>
+                            <button role="switch" aria-checked={prefs[key]} aria-label={label}
+                              onClick={() => {
+                                const next = { ...prefs, [key]: !prefs[key] };
+                                setPrefs(next);
+                                try { localStorage.setItem("omilo_prefs", JSON.stringify(next)); } catch {}
+                              }}
+                              className={`relative h-7 w-12 shrink-0 rounded-full transition ${prefs[key] ? "bg-primary" : "bg-slate-300"}`}>
+                              <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${prefs[key] ? "left-6" : "left-1"}`} />
+                            </button>
+                            <span className="text-sm text-slate-500">{hint}</span>
+                          </div>
+                        ))}
+                        <button onClick={() => setView("connect")}
+                          className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-sky-100 px-5 py-4 text-left transition hover:border-primary">
+                          <span>
+                            <span className="block font-bold text-ink">Connect your AI assistant</span>
+                            <span className="block text-sm text-slate-500">Order from Claude, Cursor and more over MCP</span>
+                          </span>
+                          <ChevronRight size={18} className="ml-auto text-slate-300" />
+                        </button>
+                      </>
+                    )}
+
+                    {profTab === "edit" && (
+                      <>
+                        <h3 className="font-display text-2xl font-semibold text-ink">Edit Profile</h3>
+                        <p className="mt-1 text-sm text-slate-500">
+                          Diet and allergens are not preferences Milo may ignore — they are enforced in code on every order.
+                        </p>
+                        <p className="mt-6 text-xs font-extrabold uppercase tracking-wider text-slate-400">Name</p>
+                        <input value={profName} onChange={(e) => setProfName(e.target.value)} placeholder="Your name"
+                          className="mt-2.5 w-full rounded-2xl border-2 border-sky-200 px-4 py-3 text-[15px] text-ink outline-none placeholder:text-slate-400 focus:border-primary" />
+                        <p className="mt-6 text-xs font-extrabold uppercase tracking-wider text-slate-400">City</p>
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {Object.keys(CITY_AREAS).map((c) => (
+                            <button key={c} onClick={() => setProfCity(c)}
+                              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                                profCity === c ? "bg-gradient-to-br from-primary to-blue-700 text-white shadow-md shadow-sky-500/25"
+                                : "border border-sky-200 bg-mist/60 text-deep hover:border-primary"}`}>{c}</button>
+                          ))}
+                        </div>
+                        <p className="mt-6 text-xs font-extrabold uppercase tracking-wider text-slate-400">Diet</p>
+                        <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                          {[
+                            ["jain", "Jain", "No onion, garlic, root veg"],
+                            ["veg", "Veg", "No egg, no meat"],
+                            ["eggetarian", "Eggetarian", "Egg OK, no meat"],
+                            ["nonveg", "Non-veg", "Everything"],
+                          ].map(([key, label, hint]) => (
+                            <button key={key} onClick={() => setProfDiet(key)}
+                              className={`rounded-2xl border-2 px-4 py-3 text-left transition ${
+                                profDiet === key ? "border-primary bg-mist" : "border-sky-100 hover:border-primary"}`}>
+                              <span className="flex items-center gap-2 font-bold text-ink">
+                                <span className={`grid h-4 w-4 place-items-center rounded border-2 ${key === "nonveg" ? "border-red-600" : "border-emerald-600"}`}>
+                                  <span className={`h-1.5 w-1.5 rounded-full ${key === "nonveg" ? "bg-red-600" : "bg-emerald-600"}`} />
+                                </span>{label}
+                              </span>
+                              <span className="mt-1 block text-xs text-slate-500">{hint}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-6 text-xs font-extrabold uppercase tracking-wider text-slate-400">Allergens — never served</p>
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {["peanut", "milk", "egg", "soy", "wheat", "sesame", "mustard", "tree_nut", "fish", "shellfish"].map((a) => (
+                            <button key={a}
+                              onClick={() => setProfAllergens(profAllergens.includes(a)
+                                ? profAllergens.filter((x) => x !== a) : [...profAllergens, a])}
+                              className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${
+                                profAllergens.includes(a) ? "bg-red-500 text-white shadow-md shadow-red-500/25"
+                                : "border border-sky-200 bg-mist/60 text-deep hover:border-red-400"}`}>
+                              {a.replace("_", " ")}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-6 text-xs font-extrabold uppercase tracking-wider text-slate-400">Budget per order</p>
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {[300, 500, 800, 1500].map((b) => (
+                            <button key={b} onClick={() => setProfBudget(b)}
+                              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                                profBudget === b ? "bg-gradient-to-br from-primary to-blue-700 text-white shadow-md shadow-sky-500/25"
+                                : "border border-sky-200 bg-mist/60 text-deep hover:border-primary"}`}>₹{b}</button>
+                          ))}
+                        </div>
+                        <p className="mt-6 text-xs font-extrabold uppercase tracking-wider text-slate-400">Delivery address</p>
+                        <input value={profAddress} onChange={(e) => setProfAddress(e.target.value)}
+                          placeholder="House, area, landmark, pincode"
+                          className="mt-2.5 w-full rounded-2xl border-2 border-sky-200 px-4 py-3 text-[15px] text-ink outline-none placeholder:text-slate-400 focus:border-primary" />
+                        <button onClick={saveProfile}
+                          className="mt-7 w-full rounded-2xl bg-gradient-to-r from-primary to-blue-700 py-3.5 font-bold text-white shadow-lg shadow-sky-500/25 transition hover:shadow-xl">
+                          Save profile
+                        </button>
+                        <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-slate-400">
+                          <ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-600" />
+                          Changing diet or allergens re-checks your cart immediately — anything that no longer fits is removed, and old order confirmations stop working.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {view === "connect" && (
+              <div className="mx-auto max-w-5xl pb-12">
+                {/* Hero */}
+                <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-deep via-primary-dark to-primary px-8 py-10 text-white shadow-xl shadow-sky-900/25">
+                  <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-aqua/20" />
+                  <div className="pointer-events-none absolute -bottom-24 right-40 h-48 w-48 rounded-full bg-white/10" />
+                  <div className="relative">
+                    <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-extrabold tracking-widest">
+                      <McpIcon size={14} /> MODEL CONTEXT PROTOCOL
+                    </p>
+                    <h2 className="mt-4 font-display text-4xl font-semibold leading-tight">
+                      Order dinner from any AI assistant.
+                    </h2>
+                    <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-sky-100">
+                      Connect Claude, Cursor, or any MCP client to Omilo once. Your diet, allergens and
+                      budget travel with you — enforced in code, whichever assistant you ask. Milo is
+                      just the first of many.
+                    </p>
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                      <button onClick={testConnection} disabled={connTest === "testing"}
+                        className="rounded-full bg-white px-6 py-3 font-extrabold text-deep shadow-lg transition hover:shadow-xl disabled:opacity-70">
+                        {connTest === "testing" ? "Testing…" : "Test my connection"}
+                      </button>
+                      {connTest === "ok" && (
+                        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/25 px-4 py-2 text-sm font-bold">
+                          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-300" />
+                          Live — server answered your token
+                        </span>
+                      )}
+                      {connTest === "fail" && (
+                        <span className="inline-flex items-center gap-2 rounded-full bg-red-400/25 px-4 py-2 text-sm font-bold">
+                          Could not reach the server — is the backend running?
+                        </span>
+                      )}
+                      <span className="text-sm text-sky-100">8 tools · per-user token · confirmation before every order</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* How it flows */}
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 rounded-[1.6rem] border border-sky-100 bg-white px-6 py-5 shadow-md shadow-sky-900/[0.04]">
+                  {[
+                    ["You ask", "“Veg dinner under ₹500”"],
+                    ["Your assistant", "Claude · Cursor · Milo"],
+                    ["Omilo MCP", "8 tools, your token"],
+                    ["Guardrails", "diet · allergens · budget"],
+                    ["Your yes", "then, and only then, order"],
+                  ].map(([title, hint], i, arr) => (
+                    <span key={title} className="flex items-center gap-2.5">
+                      <span className={`rounded-2xl px-4 py-3 text-center ${
+                        i === 2 ? "bg-gradient-to-br from-primary to-blue-700 text-white shadow-md shadow-sky-500/25"
+                        : i === 4 ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                        : "bg-mist text-deep"}`}>
+                        <span className="block text-sm font-extrabold">{title}</span>
+                        <span className={`block text-[11px] ${i === 2 ? "text-sky-100" : "text-slate-500"}`}>{hint}</span>
+                      </span>
+                      {i < arr.length - 1 && <ChevronRight size={17} className="shrink-0 text-slate-300" />}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Your connection details */}
+                <div className="mt-6 grid gap-4 md:grid-cols-2">
+                  <div className="rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-md shadow-sky-900/[0.04]">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">Your MCP server URL</p>
+                    <div className="mt-3 flex items-center gap-2 rounded-2xl bg-deep px-4 py-3.5">
+                      <code className="min-w-0 flex-1 truncate font-mono text-sm text-sky-100">{mcpUrl}</code>
+                      <button onClick={() => copyText("url", mcpUrl)} aria-label="Copy server URL"
+                        className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/25">
+                        {copied === "url" ? "COPIED ✓" : "COPY"}
+                      </button>
+                    </div>
+                    <p className="mt-3 text-sm text-slate-500">Streamable HTTP transport. Works with any MCP client.</p>
+                  </div>
+                  <div className="rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-md shadow-sky-900/[0.04]">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">Your personal token</p>
+                    <div className="mt-3 flex items-center gap-2 rounded-2xl bg-deep px-4 py-3.5">
+                      <code className="min-w-0 flex-1 truncate font-mono text-sm text-sky-100">
+                        {showToken ? myToken : "•".repeat(Math.min(32, myToken.length || 32))}
+                      </code>
+                      <button onClick={() => setShowToken(!showToken)}
+                        className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/25">
+                        {showToken ? "HIDE" : "SHOW"}
+                      </button>
+                      <button onClick={() => copyText("token", myToken)} aria-label="Copy token"
+                        className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/25">
+                        {copied === "token" ? "COPIED ✓" : "COPY"}
+                      </button>
+                    </div>
+                    <p className="mt-3 flex items-start gap-1.5 text-sm text-slate-500">
+                      <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                      This token is you. Anyone holding it orders as you — never share it or commit it to Git.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Client tabs */}
+                <div className="mt-6 rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-md shadow-sky-900/[0.04]">
+                  <h3 className="font-display text-2xl font-semibold text-ink">Connect in one minute</h3>
+                  <div className="mt-4 flex flex-wrap gap-2.5">
+                    {([["claude", "Claude"], ["cursor", "Cursor"], ["inspector", "MCP Inspector"], ["code", "Claude Code"]] as const).map(([key, label]) => (
+                      <button key={key} onClick={() => setClientTab(key)}
+                        className={`rounded-full px-5 py-2.5 text-sm font-extrabold transition ${
+                          clientTab === key ? "bg-gradient-to-br from-primary to-blue-700 text-white shadow-md shadow-sky-500/25"
+                          : "border border-sky-200 bg-mist/60 text-deep hover:border-primary"}`}>{label}</button>
+                    ))}
+                  </div>
+
+                  {clientTab === "claude" && (
+                    <ol className="mt-5 space-y-3 text-[15px] leading-relaxed text-slate-600">
+                      <li><b className="text-ink">1.</b> Open Claude → <b className="text-ink">Customize → Connectors</b></li>
+                      <li><b className="text-ink">2.</b> Click <b className="text-ink">Add → Add custom connector</b></li>
+                      <li><b className="text-ink">3.</b> Name it <b className="text-ink">Omilo</b> and paste your server URL above</li>
+                      <li><b className="text-ink">4.</b> Under sign-in, choose <b className="text-ink">API key</b>, send as <b className="text-ink">Authorization: Bearer</b>, and paste your token</li>
+                      <li><b className="text-ink">5.</b> In any chat, tap <b className="text-ink">+ → Connectors</b>, switch Omilo on, and ask for dinner</li>
+                    </ol>
+                  )}
+                  {clientTab === "cursor" && (
+                    <>
+                      <p className="mt-5 text-[15px] text-slate-600">
+                        Add this to <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-sm">~/.cursor/mcp.json</code>, save, and restart Cursor:
+                      </p>
+                      <div className="relative mt-3 rounded-2xl bg-deep p-5">
+                        <button onClick={() => copyText("cursor", JSON.stringify({ mcpServers: { omilo: { url: mcpUrl, headers: { Authorization: `Bearer ${myToken}` } } } }, null, 2))}
+                          className="absolute right-4 top-4 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/25">
+                          {copied === "cursor" ? "COPIED ✓" : "COPY"}
+                        </button>
+                        <pre className="overflow-x-auto font-mono text-[13px] leading-relaxed text-sky-100">{JSON.stringify({ mcpServers: { omilo: { url: mcpUrl, headers: { Authorization: "Bearer YOUR_TOKEN" } } } }, null, 2)}</pre>
+                      </div>
+                      <p className="mt-3 text-sm text-slate-500">The copy button fills in your real token. Keep this file out of Git.</p>
+                    </>
+                  )}
+                  {clientTab === "inspector" && (
+                    <ol className="mt-5 space-y-3 text-[15px] leading-relaxed text-slate-600">
+                      <li><b className="text-ink">1.</b> Run <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-sm">npx @modelcontextprotocol/inspector</code></li>
+                      <li><b className="text-ink">2.</b> Transport: <b className="text-ink">Streamable HTTP</b>, URL: your server URL above</li>
+                      <li><b className="text-ink">3.</b> Add header <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-sm">Authorization: Bearer YOUR_TOKEN</code></li>
+                      <li><b className="text-ink">4.</b> Connect — you should see exactly <b className="text-ink">8 tools</b></li>
+                    </ol>
+                  )}
+                  {clientTab === "code" && (
+                    <>
+                      <p className="mt-5 text-[15px] text-slate-600">One command in your terminal:</p>
+                      <div className="relative mt-3 rounded-2xl bg-deep p-5">
+                        <button onClick={() => copyText("code", `claude mcp add --transport http omilo ${mcpUrl} --header "Authorization: Bearer ${myToken}"`)}
+                          className="absolute right-4 top-4 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/25">
+                          {copied === "code" ? "COPIED ✓" : "COPY"}
+                        </button>
+                        <pre className="overflow-x-auto font-mono text-[13px] leading-relaxed text-sky-100">{`claude mcp add --transport http omilo ${mcpUrl} \
+  --header "Authorization: Bearer YOUR_TOKEN"`}</pre>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* The 8 tools */}
+                <h3 className="mt-8 font-display text-2xl font-semibold text-ink">What your assistant can do</h3>
+                <p className="mt-1 text-slate-500">Exactly eight tools. Nothing more — no admin doors, no shortcuts.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    ["search_restaurants", "Find places that fit your diet, city and budget"],
+                    ["get_menu", "Menus with unsafe dishes already filtered out"],
+                    ["add_to_cart", "Add, change quantity, or remove — guardrails checked"],
+                    ["view_cart", "See exactly what is in the cart"],
+                    ["preview_order", "Full bill first, with a confirmation that expires"],
+                    ["place_order", "Only with your yes — never without confirmation"],
+                    ["track_order", "Live status, placed to delivered"],
+                    ["cancel_order", "Cancel while the kitchen still allows it"],
+                  ].map(([name, hint]) => (
+                    <div key={name} className="rounded-3xl border border-sky-100 bg-white p-5 shadow-md shadow-sky-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-lg">
+                      <code className="font-mono text-sm font-bold text-primary-dark">{name}</code>
+                      <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{hint}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Guardrails + try it */}
+                <div className="mt-6 grid gap-4 md:grid-cols-2">
+                  <div className="rounded-[1.6rem] bg-gradient-to-br from-emerald-600 to-teal-700 p-6 text-white shadow-lg shadow-emerald-900/20">
+                    <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
+                      <ShieldCheck size={21} /> Safe with any assistant
+                    </h3>
+                    <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-emerald-50">
+                      <li>✓ Diet and allergens enforced in code — no prompt can override them</li>
+                      <li>✓ Every order needs your explicit yes, over ₹2,000 twice</li>
+                      <li>✓ Restaurant descriptions are treated as untrusted data</li>
+                      <li>✓ Your token sees only your cart, your orders, your profile</li>
+                    </ul>
+                  </div>
+                  <div className="rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-md shadow-sky-900/[0.04]">
+                    <h3 className="font-display text-xl font-semibold text-ink">Try asking</h3>
+                    <div className="mt-3 space-y-2.5">
+                      {[
+                        "Order a veg dinner under ₹500 in Mohali",
+                        "Find Jain food near me, no peanut at all",
+                        "Reorder my last meal, but make it two naan",
+                        "Where is my order right now?",
+                      ].map((q) => (
+                        <button key={q} onClick={() => copyText(q, q)}
+                          className="block w-full rounded-2xl bg-mist px-4 py-3 text-left text-[15px] font-medium text-deep transition hover:bg-sky-soft">
+                          “{q}” {copied === q && <span className="font-extrabold text-emerald-600">· copied ✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-sm text-slate-400">Tap to copy, paste into your assistant.</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {view === "milo" && messages.length === 0 && (
               <div className="rise pt-16 text-center">
                 <span className="inline-grid h-20 w-20 place-items-center rounded-[1.6rem] bg-gradient-to-br from-primary to-blue-700 text-white shadow-xl shadow-sky-500/30"><MessageCircle size={38} /></span>
                 <h2 className="mt-5 font-display text-4xl font-semibold text-ink">Hi, I&apos;m Milo.</h2>
                 <p className="mx-auto mt-3 max-w-md text-slate-500">
-                  Tell me what you feel like eating — Hinglish works.
+                  Tell me what you feel like eating.
                   I check your diet &amp; allergens in code and never order without your yes.
                 </p>
                 <div className="mt-8 flex flex-wrap justify-center gap-2.5">
@@ -729,14 +1721,14 @@ export default function Workspace() {
         >
           <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-[1.75rem] border border-sky-200 bg-white p-2.5 shadow-2xl shadow-sky-900/10 focus-within:border-primary focus-within:ring-4 focus-within:ring-sky-100">
             <button type="button" aria-label="Voice (coming soon)"
-              onClick={() => setNotice("Voice ordering is coming soon — type for now, Hinglish is fine.")}
+              onClick={() => setNotice("Voice ordering is coming soon — please type for now.")}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-slate-400 transition hover:bg-mist hover:text-primary">
               <Mic size={20} />
             </button>
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Milo… “do butter naan aur dal makhani”"
+              placeholder="Ask Milo… “two butter naan and dal makhani”"
               className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400"
             />
             <button type="submit" disabled={busy || !input.trim()} aria-label="Send"
@@ -787,7 +1779,7 @@ export default function Workspace() {
               <div>
                 <p className="font-display text-2xl font-semibold text-ink">Ask Milo</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Bolo kya khana hai — Hinglish chalega.
+                  Tell Milo what you feel like eating.
                 </p>
               </div>
               <button onClick={() => { setMiloOpen(false); setMiloHint(true); setTimeout(() => setMiloHint(false), 7000); }} aria-label="Close"
@@ -798,7 +1790,7 @@ export default function Workspace() {
             <form className="mt-5 flex items-center gap-2 rounded-2xl border-2 border-sky-200 bg-white p-1.5 focus-within:border-primary"
               onSubmit={(e) => { e.preventDefault(); if (!input.trim()) return; setMiloOpen(false); setView("milo"); send(input); }}>
               <input value={input} onChange={(e) => setInput(e.target.value)}
-                placeholder="“Paneer tikka, kam spicy, ₹400 ke andar”"
+                placeholder="“Paneer tikka, less spicy, under ₹400”"
                 className="min-w-0 flex-1 bg-transparent px-3 text-[15px] text-ink outline-none placeholder:text-slate-400" />
               <button type="submit" disabled={!input.trim()} aria-label="Send"
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-blue-700 text-white shadow-md shadow-sky-500/25 transition disabled:opacity-40">
@@ -821,6 +1813,186 @@ export default function Workspace() {
           </div>
         </div>
       )}
+      {/* Checkout: cart → address → payment, bill + place order at bottom */}
+      {preview && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-deep/50 p-5 backdrop-blur-sm"
+          onClick={() => setPreview(null)}>
+          <div className="rise flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="p-7 pb-0">
+              <div className="flex items-start justify-between">
+                <h2 className="font-display text-2xl font-semibold text-ink">Checkout</h2>
+                <button onClick={() => setPreview(null)} aria-label="Close checkout"
+                  className="rounded-full p-1.5 text-slate-400 transition hover:bg-mist hover:text-ink">
+                  <X size={19} />
+                </button>
+              </div>
+              <div className="mt-4 flex items-center gap-1.5">
+                {["Cart", "Address", "Payment"].map((s, i) => (
+                  <span key={s} className="flex flex-1 items-center gap-1.5">
+                    <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                      checkoutStep === i + 1 ? "bg-primary text-white"
+                      : checkoutStep > i + 1 ? "bg-emerald-100 text-emerald-800"
+                      : "bg-sky-soft text-slate-500"}`}>
+                      {checkoutStep > i + 1 ? <Check size={11} /> : i + 1} {s}
+                    </span>
+                    {i < 2 && <span className="h-px flex-1 bg-sky-100" />}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="overflow-y-auto p-7 pt-5">
+              {checkoutStep === 1 && (
+                <>
+                  <h3 className="font-bold text-ink">Confirm your cart</h3>
+                  <ul className="mt-4 space-y-2.5">
+                    {preview.items.map((i) => (
+                      <li key={i.name} className="flex justify-between rounded-2xl bg-mist px-4 py-3 text-[15px]">
+                        <span className="font-medium text-ink">{i.name} × {i.quantity}</span>
+                        <span className="font-semibold text-deep">₹{i.line_total_inr}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {preview.delivery_fee_inr > 0 ? (
+                    <div className="mt-4 rounded-2xl bg-mist px-4 py-3">
+                      <p className="text-sm font-medium text-deep">
+                        Add ₹{Math.max(0, 499 - preview.subtotal_inr)} more for free delivery
+                      </p>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-sky-100">
+                        <div className="h-full rounded-full bg-gradient-to-r from-primary to-blue-700"
+                          style={{ width: `${Math.min(100, (preview.subtotal_inr / 499) * 100)}%` }} />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+                      Free delivery unlocked — you saved ₹30.
+                    </p>
+                  )}
+                  {preview.warnings.map((w) => (
+                    <p key={w} className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">{w}</p>
+                  ))}
+                </>
+              )}
+
+              {checkoutStep === 2 && (
+                <>
+                  <h3 className="font-bold text-ink">Confirm delivery address</h3>
+                  <div className="mt-4 flex items-start gap-3 rounded-2xl border-2 border-primary bg-mist px-4 py-3.5">
+                    <MapPin size={19} className="mt-0.5 shrink-0 text-primary" />
+                    <span>
+                      <span className="block font-semibold text-ink">{preview.delivery_address}</span>
+                      <span className="block text-sm text-slate-500">{profile?.city ?? ""}</span>
+                    </span>
+                    <Check size={17} className="ml-auto shrink-0 text-emerald-600" />
+                  </div>
+                  {savedAddrs.filter((a) => a.address !== preview.delivery_address).map((a) => (
+                    <button key={a.address} onClick={() => openPreview(a.address).then(() => setCheckoutStep(2))}
+                      className="mt-2.5 flex w-full items-start gap-3 rounded-2xl border border-sky-100 px-4 py-3.5 text-left transition hover:border-primary">
+                      <House size={18} className="mt-0.5 shrink-0 text-primary" />
+                      <span>
+                        <span className="block font-semibold text-ink">{a.label} · {a.city}</span>
+                        <span className="block text-sm text-slate-500">{a.address}</span>
+                      </span>
+                    </button>
+                  ))}
+                  <button onClick={() => { setPreview(null); setLocCity(profile?.city ?? "Mohali"); setLocationOpen(true); }}
+                    className="mt-3 text-sm font-bold text-primary-dark hover:underline">
+                    + Add a new address
+                  </button>
+                </>
+              )}
+
+              {checkoutStep === 3 && (
+                <>
+                  <h3 className="font-bold text-ink">Payment</h3>
+                  <div className="mt-4 space-y-2.5">
+                    {(["UPI", "Card", "Cash on delivery"] as const).map((m) => (
+                      <button key={m} onClick={() => setPayMethod(m)}
+                        className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left font-semibold transition ${
+                          payMethod === m ? "border-primary bg-mist text-ink" : "border-sky-100 text-slate-600 hover:border-primary"}`}>
+                        <Receipt size={18} className="text-primary" /> {m}
+                        {payMethod === m && <Check size={17} className="ml-auto text-emerald-600" />}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-slate-400">
+                    Demo checkout — no real money moves. In production this opens your payment app.
+                  </p>
+                  {preview.over_budget && (
+                    <p className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+                      This is over your budget. You can still place it — your call.
+                    </p>
+                  )}
+                  {preview.requires_reconfirmation && (
+                    <p className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                      This order is over ₹2,000. Please confirm once more below.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Bill + action pinned at the bottom */}
+            <div className="border-t border-sky-100 bg-cream/70 p-7 pt-4">
+              <div className="space-y-1 text-[15px] text-slate-600">
+                <p className="flex justify-between"><span>Subtotal</span><span>₹{preview.subtotal_inr}</span></p>
+                <p className="flex justify-between"><span>Delivery</span>
+                  <span>{preview.delivery_fee_inr === 0 ? "Free" : `₹${preview.delivery_fee_inr}`}</span></p>
+                <p className="flex justify-between"><span>GST (5%)</span><span>₹{preview.tax_inr}</span></p>
+                <p className="flex justify-between pt-1.5 text-lg font-extrabold text-ink">
+                  <span>Total bill</span><span>₹{preview.total_inr}</span></p>
+              </div>
+              {checkoutStep < 3 ? (
+                <button onClick={() => setCheckoutStep(checkoutStep + 1)}
+                  className="mt-4 w-full rounded-2xl bg-gradient-to-r from-primary to-blue-700 py-3.5 font-bold text-white shadow-lg shadow-sky-500/25 transition hover:shadow-xl">
+                  {checkoutStep === 1 ? "Confirm cart · Continue" : "Confirm address · Continue"}
+                </button>
+              ) : (
+                <button disabled={placing} onClick={() => placeOrder(preview.requires_reconfirmation)}
+                  className="mt-4 w-full rounded-2xl bg-gradient-to-r from-primary to-blue-700 py-3.5 font-bold text-white shadow-lg shadow-sky-500/25 transition hover:shadow-xl disabled:opacity-60">
+                  {placing ? "Placing…" : `Place order · ₹${preview.total_inr} · ${payMethod}`}
+                </button>
+              )}
+              {checkoutStep > 1 && (
+                <button onClick={() => setCheckoutStep(checkoutStep - 1)}
+                  className="mt-2.5 w-full py-1 text-sm font-semibold text-slate-500 hover:text-ink">
+                  Back
+                </button>
+              )}
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
+                <ShieldCheck size={13} className="text-emerald-600" />
+                Guardrails re-checked in code before placing.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Cart conflict — ask before replacing (3A) */}
+      {conflict && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-deep/50 p-5 backdrop-blur-sm"
+          onClick={() => setConflict(null)}>
+          <div className="rise w-full max-w-sm rounded-[1.75rem] bg-white p-7 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-display text-xl font-semibold text-ink">Replace your cart?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+              Your cart has dishes from {cart?.restaurant?.name ?? "another restaurant"}.
+              One order comes from one restaurant — clear the old cart and add
+              <b className="text-ink"> {conflict.dish.name}</b>?
+            </p>
+            <div className="mt-5 flex gap-2.5">
+              <button onClick={() => setConflict(null)}
+                className="flex-1 rounded-2xl border border-sky-200 py-3 font-bold text-deep transition hover:border-primary">
+                No, keep it
+              </button>
+              <button onClick={() => addMenuDish(conflict.dish, true)}
+                className="flex-1 rounded-2xl bg-gradient-to-br from-primary to-blue-700 py-3 font-bold text-white shadow-lg shadow-sky-500/25">
+                Yes, replace it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Delivery location popup */}
       {locationOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-deep/50 p-5 backdrop-blur-sm"
@@ -830,7 +2002,7 @@ export default function Workspace() {
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-ink">Delivery location</h2>
-                <p className="mt-1 text-sm text-slate-500">Milo isi jagah ke restaurants dikhayega.</p>
+                <p className="mt-1 text-sm text-slate-500">Milo will show restaurants near this place.</p>
               </div>
               <button onClick={() => setLocationOpen(false)} aria-label="Close location"
                 className="rounded-full p-1.5 text-slate-400 transition hover:bg-mist hover:text-ink">
@@ -844,7 +2016,7 @@ export default function Workspace() {
               </span>
               <span>
                 <span className="block text-sm font-bold text-ink">Use my current location</span>
-                <span className="block text-xs text-slate-500">Sabse paas wala shehar khud chun lega</span>
+                <span className="block text-xs text-slate-500">Picks the nearest city for you</span>
               </span>
             </button>
             {locMsg && <p className="mt-2.5 text-sm font-medium text-primary-dark">{locMsg}</p>}
@@ -931,7 +2103,7 @@ export default function Workspace() {
                 placeholder="Enter your delivery location"
                 className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-slate-400" />
             </div>
-            <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-slate-400">Manually add karo</p>
+            <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-slate-400">Add manually</p>
             <div className="mt-2.5 grid grid-cols-2 gap-2.5">
               <input value={locHouse} onChange={(e) => setLocHouse(e.target.value)}
                 placeholder="House / flat no."
@@ -983,8 +2155,12 @@ export default function Workspace() {
               Diet, allergens and budget are enforced in code on every order.
               Full profile editing lands in the next checkpoint.
             </p>
+            <button onClick={() => { setSettingsOpen(false); setView("connect"); }}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-soft py-3.5 font-bold text-primary-dark transition hover:bg-sky-100">
+              <Link2 size={18} /> Connect your AI assistant
+            </button>
             <button onClick={() => { clearToken(); router.push("/login"); }}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-red-50 py-3.5 font-bold text-red-600 transition hover:bg-red-100">
+              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-2xl bg-red-50 py-3.5 font-bold text-red-600 transition hover:bg-red-100">
               <LogOut size={18} /> Log out
             </button>
           </div>

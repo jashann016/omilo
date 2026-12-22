@@ -76,3 +76,7 @@ export interface Cart {
   item_count: number;
   warnings: string[];
 }
+
+export function apiDelete<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" });
+}

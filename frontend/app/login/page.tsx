@@ -61,7 +61,7 @@ function MiloPreview() {
       <div className="relative z-10 mx-auto w-full max-w-md rounded-3xl bg-white/95 p-5 shadow-2xl shadow-blue-950/30 backdrop-blur">
         <div className="rise flex justify-end" style={{ animationDelay: ".2s" }}>
           <p className="rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm font-medium text-white">
-            Paneer tikka chahiye, kam spicy, ₹400 ke andar
+            Paneer tikka, less spicy, under ₹400
           </p>
         </div>
         <div className="rise mt-3 flex flex-wrap gap-1.5" style={{ animationDelay: ".9s" }}>

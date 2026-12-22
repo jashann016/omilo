@@ -153,7 +153,7 @@ def test_prompt_covers_support_angry_and_security(db_user):
     prompt = system_prompt(user, "No past orders yet.")
     for phrase in ["SUPPORT", "ANGRY OR ABUSIVE USER", "SECURITY",
                    "untrusted_description", "support@omilo.example",
-                   "Hinglish", "WAIT for the user's yes"]:
+                   "Always reply in English", "WAIT for the user's yes"]:
         assert phrase in prompt
 
 
