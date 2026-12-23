@@ -50,8 +50,8 @@ class OpenAICompatClient:
         if not self.api_key:
             raise AppError(
                 "LLM_NOT_CONFIGURED",
-                "Milo is unavailable right now — you can still browse and "
-                "order manually.",
+                "Milo is unavailable right now — you can still order "
+                "from Home or Search.",
                 status=503,
             )
         payload = {
@@ -85,7 +85,7 @@ class OpenAICompatClient:
                         raise AppError(
                             "LLM_UNAVAILABLE",
                             "Milo is unavailable right now — you can still "
-                            "browse and order manually.",
+                            "order from Home or Search.",
                             status=503,
                         )
                     async for line in response.aiter_lines():
@@ -105,10 +105,26 @@ class OpenAICompatClient:
                             content_parts.append(delta["content"])
                             yield ("token", delta["content"])
                         for fragment in delta.get("tool_calls") or []:
+                            index = fragment.get("index", 0)
                             slot = calls.setdefault(
-                                fragment.get("index", 0),
+                                index,
                                 {"id": "", "name": "", "arguments": ""},
                             )
+                            # Gemini sends parallel calls as complete
+                            # fragments, sometimes all with index 0. A new
+                            # id, or a fresh name after a complete call,
+                            # means a NEW call — appending would glue the
+                            # names together ("searchsearchsearch").
+                            function_name = (fragment.get("function") or {}).get("name")
+                            if slot["name"] and (
+                                (fragment.get("id") and fragment["id"] != slot["id"])
+                                or function_name
+                            ):
+                                index = max(calls) + 1
+                                slot = calls.setdefault(
+                                    index,
+                                    {"id": "", "name": "", "arguments": ""},
+                                )
                             if fragment.get("id"):
                                 slot["id"] = fragment["id"]
                             function = fragment.get("function") or {}
@@ -119,8 +135,8 @@ class OpenAICompatClient:
         except httpx.HTTPError as exc:
             raise AppError(
                 "LLM_UNAVAILABLE",
-                "Milo is unavailable right now — you can still browse and "
-                "order manually.",
+                "Milo is unavailable right now — you can still order "
+                "from Home or Search.",
                 status=503,
             ) from exc
 

@@ -363,7 +363,7 @@ export default function Workspace() {
           } else if (event.type === "error") {
             patchLast((m) => ({
               ...m,
-              text: m.text || event.message || "Milo is unavailable right now. You can still browse and order manually.",
+              text: m.text || event.message || "Milo is unavailable right now. You can still order from Home or Search.",
             }));
           }
         }
@@ -533,7 +533,7 @@ export default function Workspace() {
 
   const railItem = (icon: React.ReactNode, label: string, active = false, onClick?: () => void) => (
     <button
-      onClick={onClick ?? (() => !active && setNotice(`${label} lands in the next checkpoint.`))}
+      onClick={onClick ?? (() => !active && setNotice(`${label} is coming soon.`))}
       className={`relative flex w-full flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-medium transition ${
         active ? "bg-white text-deep shadow-xl shadow-black/20" : "text-sky-100/80 hover:bg-white/10 hover:text-white"
       }`}
@@ -747,7 +747,7 @@ export default function Workspace() {
                 <div className="mt-7 flex flex-wrap gap-x-8 gap-y-2 border-t border-sky-100 pt-5 text-sm">
                   <span><b className="font-display text-lg text-deep">120</b> <span className="text-slate-500">restaurants</span></span>
                   <span><b className="font-display text-lg text-deep">6</b> <span className="text-slate-500">cities</span></span>
-                  <span><b className="font-display text-lg text-deep">3,000</b> <span className="text-slate-500">dishes checked</span></span>
+                  <span><b className="font-display text-lg text-deep">3,240</b> <span className="text-slate-500">dishes checked</span></span>
                   <span className="font-semibold text-emerald-700">🛡 Guardrails enforced in code</span>
                 </div>
                 </div>
@@ -879,7 +879,7 @@ export default function Workspace() {
                 {view === "browse" && (
                   <>
                     <h2 className="pt-2 font-display text-3xl font-semibold text-ink">
-                      Browse in {profile?.city ?? "Mohali"}
+                      Search in {profile?.city ?? "Mohali"}
                     </h2>
                     <p className="mt-1 text-slate-500">
                       {restaurants.length} restaurants · your guardrails apply to every one
@@ -2153,7 +2153,7 @@ export default function Workspace() {
             </div>
             <p className="mt-4 rounded-2xl bg-mist px-4 py-3 text-sm text-slate-500">
               Diet, allergens and budget are enforced in code on every order.
-              Full profile editing lands in the next checkpoint.
+              Edit them anytime from Profile.
             </p>
             <button onClick={() => { setSettingsOpen(false); setView("connect"); }}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-soft py-3.5 font-bold text-primary-dark transition hover:bg-sky-100">
