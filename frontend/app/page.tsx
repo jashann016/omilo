@@ -101,6 +101,38 @@ const TOOL_LABELS: Record<string, string> = {
   track_order: "Tracking your order",
   cancel_order: "Cancelling your order",
 };
+// Dish photos are illustrative (generated for the demo catalogue — the
+// restaurants are seed data). A dish shows its own photo when we have one,
+// a close relative next, and its cuisine photo last. Never a random dish.
+const DISH_PHOTOS: [string, string][] = [
+  ["paneer tikka", "/food/paneer-tikka.jpg"],
+  ["dal makhani", "/food/dal-makhani.jpg"],
+  ["butter chicken", "/food/butter-chicken.jpg"],
+  ["masala dosa", "/food/masala-dosa.jpg"],
+  ["hakka noodles", "/food/hakka-noodles.jpg"],
+  ["chole bhature", "/food/chole-bhature.jpg"],
+  ["rajma", "/food/rajma-chawal.jpg"],
+  ["palak paneer", "/food/palak-paneer.jpg"],
+  ["egg curry", "/food/egg-curry.jpg"],
+  ["gulab jamun", "/food/gulab-jamun.jpg"],
+  ["butter naan", "/food/butter-naan.jpg"],
+  ["idli", "/food/idli-sambar.jpg"],
+  ["biryani", "/food/biryani.jpg"],
+  ["paneer", "/food/palak-paneer.jpg"],
+  ["dosa", "/food/masala-dosa.jpg"],
+  ["noodles", "/food/hakka-noodles.jpg"],
+  ["naan", "/food/butter-naan.jpg"],
+  ["roti", "/food/butter-naan.jpg"],
+  ["paratha", "/food/butter-naan.jpg"],
+  ["chicken", "/food/butter-chicken.jpg"],
+  ["egg", "/food/egg-curry.jpg"],
+  ["dal", "/food/dal-makhani.jpg"],
+];
+function dishPhoto(name: string): string {
+  const n = name.toLowerCase();
+  for (const [key, img] of DISH_PHOTOS) if (n.includes(key)) return img;
+  return "/food/punjabi.jpg";
+}
 const FOOD_PHOTOS = ["/food/biryani.jpg", "/food/chinese.jpg", "/food/punjabi.jpg", "/food/south-indian.jpg", "/food/street-food.jpg", "/food/italian.jpg"];
 
 // The MCP mark: two interlocking links, drawn as an original SVG in that spirit.
@@ -793,7 +825,7 @@ export default function Workspace() {
                     <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {safeDishes.map((d, di) => (
                         <div key={d.id} className="flex items-center gap-4 rounded-[1.6rem] border border-sky-100 bg-white p-5 shadow-md shadow-sky-900/[0.04] transition duration-200 hover:-translate-y-0.5 hover:shadow-xl">
-                          <img src={FOOD_PHOTOS[di % FOOD_PHOTOS.length]} alt={d.name}
+                          <img src={dishPhoto(d.name)} alt={d.name}
                             className="h-16 w-16 shrink-0 rounded-[1.15rem] object-cover shadow-md shadow-orange-500/25" />
                           <div className="min-w-0 flex-1">
                             <p className="flex items-center gap-2 truncate font-bold text-ink">
@@ -972,6 +1004,9 @@ export default function Workspace() {
                             className={`flex items-start gap-4 rounded-[1.4rem] border bg-white p-4 shadow-sm ${
                               d.compatible && d.is_available ? "border-sky-100" : "border-slate-100 opacity-55"
                             }`}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={dishPhoto(d.name)} alt={d.name}
+                              className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
                             <span className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded border-2 ${
                               d.diet_category === "nonveg" ? "border-red-600" : "border-emerald-600"}`}>
                               <span className={`h-2 w-2 rounded-full ${d.diet_category === "nonveg" ? "bg-red-600" : "bg-emerald-600"}`} />
