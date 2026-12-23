@@ -98,6 +98,22 @@ def search_restaurants(
             ).lower()
             if q not in haystack:
                 continue
+            # Tell the caller WHICH safe dishes matched, with prices, so an
+            # agent can add one straight away instead of opening every menu
+            # and burning its tool-step budget. Compatible dishes only:
+            # search must never advertise a dish the guardrails would block.
+            words = [w for w in q.split() if len(w) > 2]
+            matching = [
+                d for d in dishes
+                if d.is_available and is_compatible(user, d)
+                and any(w in d.name.lower() for w in words)
+            ]
+            matching.sort(key=lambda d: d.price_paise)
+            summary["matching_dishes"] = [
+                {"id": str(d.id), "name": d.name,
+                 "price_inr": inr(d.price_paise)}
+                for d in matching[:5]
+            ]
         if data.cuisine and data.cuisine.lower() not in [
             c.lower() for c in restaurant.cuisines
         ]:

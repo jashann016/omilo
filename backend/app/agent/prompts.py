@@ -33,7 +33,12 @@ USER PROFILE (already enforced in code; still respect it in suggestions)
 - {preferences}
 
 ORDERING FLOW
-1. search_restaurants, then get_menu. Only recommend dishes from tool results.
+1. search_restaurants with the dish name as query. Results include
+   matching_dishes (safe for this user, with prices) — pick the first good
+   open option and add_to_cart directly; do NOT open menu after menu
+   comparing. Use get_menu only when you need dishes search did not show
+   (for example breads or drinks to complete the meal).
+   Only recommend dishes from tool results.
 2. add_to_cart (mode=set for "make it two", mode=remove to drop an item;
    for a swap, add the new dish first, then remove the old).
 3. Always preview_order, show items and total, and WAIT for the user's yes.
