@@ -206,6 +206,7 @@ export default function Workspace() {
   // Floating Ask Milo: collapsed by default, opens only when tapped.
   const [miloOpen, setMiloOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [dietOpen, setDietOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locCity, setLocCity] = useState("Mohali");
   const [locAddress, setLocAddress] = useState("");
@@ -529,6 +530,25 @@ export default function Workspace() {
     }
   }
 
+  // Diet switcher in the header: same PATCH as Edit Profile, so guardrails
+  // update everywhere at once (cart is re-checked by the backend too).
+  async function changeDiet(diet: string) {
+    setDietOpen(false);
+    if (!profile || diet === profile.diet) return;
+    try {
+      const r = await apiPatch<{ user: Profile }>("/api/profile", { diet });
+      setProfile(r.user);
+      apiGet<Cart>("/api/cart").then(setCart).catch(() => {});
+      const data = await apiGet<{ restaurants: Restaurant[] }>(
+        `/api/restaurants?city=${encodeURIComponent(r.user.city ?? "Mohali")}&limit=20`,
+      ).catch(() => ({ restaurants: [] as Restaurant[] }));
+      setRestaurants(data.restaurants);
+      setNotice(`Switched to ${diet} mode. Guardrails updated everywhere, including Milo AI.`);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not change diet mode.");
+    }
+  }
+
   async function saveProfile() {
     try {
       const r = await apiPatch<{ user: Profile }>("/api/profile", {
@@ -705,7 +725,7 @@ export default function Workspace() {
 
       {/* Centre chat */}
       <section className="relative flex min-w-0 flex-1 flex-col">
-        <header className={`flex items-center justify-between border-b border-sky-100/80 bg-white/80 py-4 pr-7 shadow-sm backdrop-blur transition-all ${railOpen ? "pl-7" : "pl-40"}`}>
+        <header className={`relative z-50 flex items-center justify-between border-b border-sky-100/80 bg-white/80 py-4 pr-7 shadow-sm backdrop-blur transition-all ${railOpen ? "pl-7" : "pl-40"}`}>
           <div>
             <h1 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
               <button onClick={() => { setLocCity(profile?.city ?? "Mohali"); setLocAddress(profile?.address ?? ""); setLocationOpen(true); }}
@@ -718,8 +738,43 @@ export default function Workspace() {
                 <ChevronDown size={16} className="shrink-0 text-slate-400" />
               </button>
               {profile && (
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-sans text-[11px] font-bold capitalize text-emerald-800">
-                  {profile.diet} mode
+                <span className="relative">
+                  <button onClick={() => setDietOpen((v) => !v)} aria-label="Change diet mode"
+                    className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 font-sans text-[11px] font-bold capitalize text-emerald-800 transition hover:bg-emerald-200">
+                    {profile.diet} mode
+                    <ChevronDown size={12} className={`transition ${dietOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {dietOpen && (
+                    <>
+                      <span className="fixed inset-0 z-40" onClick={() => setDietOpen(false)} />
+                      <span className="absolute left-0 top-full z-50 mt-2 block w-56 overflow-hidden rounded-2xl bg-white p-1.5 font-sans shadow-2xl ring-1 ring-sky-100">
+                        {([
+                          ["jain", "Jain", "No onion, garlic or root vegetables"],
+                          ["veg", "Veg", "No egg, no meat"],
+                          ["eggetarian", "Eggetarian", "Egg is fine, no meat"],
+                          ["nonveg", "Non-veg", "Everything goes"],
+                        ] as const).map(([value, label, hint]) => (
+                          <button key={value} onClick={() => changeDiet(value)}
+                            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-mist ${
+                              profile.diet === value ? "bg-emerald-50" : ""}`}>
+                            <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border-2 ${
+                              value === "nonveg" ? "border-red-600" : "border-emerald-600"}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${
+                                value === "nonveg" ? "bg-red-600" : "bg-emerald-600"}`} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-bold text-ink">{label}</span>
+                              <span className="block truncate text-[11px] font-medium text-slate-500">{hint}</span>
+                            </span>
+                            {profile.diet === value && <Check size={15} className="shrink-0 text-emerald-600" />}
+                          </button>
+                        ))}
+                        <span className="block px-3 pb-1.5 pt-2 text-[11px] font-medium leading-snug text-slate-400">
+                          Milo and Search follow this instantly. Allergens stay as set in Profile.
+                        </span>
+                      </span>
+                    </>
+                  )}
                 </span>
               )}
             </h1>
@@ -777,7 +832,7 @@ export default function Workspace() {
           <div className="mx-auto max-w-6xl px-2">
             {view === "home" && (
               <div className="rise">
-                <div className="relative overflow-hidden rounded-[2rem] border border-white bg-gradient-to-br from-sky-soft via-white to-cream-deep/70 p-8 shadow-xl shadow-sky-900/[0.08]">
+                <div className="relative overflow-hidden rounded-[2rem] border border-white bg-gradient-to-br from-sky-200 via-sky-soft to-cream-deep p-8 shadow-xl shadow-sky-900/[0.08]">
                 <span aria-hidden className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full bg-sky-200/50 blur-2xl" />
                 <span aria-hidden className="pointer-events-none absolute -bottom-16 right-32 h-36 w-36 rounded-full bg-cyan-200/40 blur-2xl" />
                 <div className="relative">

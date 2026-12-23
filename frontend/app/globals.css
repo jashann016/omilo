@@ -3,15 +3,15 @@
 /* Omilo design tokens — oxygen & water blues on warm cream.
    "Oxi" = oxygen: fresh, light, breathable. Cream keeps it food-warm. */
 @theme {
-  --color-cream: #fffbf2;
-  --color-cream-deep: #fdf3df;
+  --color-cream: #fff8ea;
+  --color-cream-deep: #fdeec9;
   --color-ink: #0c2d48;
   --color-deep: #0b3c6c;
-  --color-primary: #0284c7;
+  --color-primary: #0288d8;
   --color-primary-dark: #0369a1;
-  --color-sky-soft: #e0f2fe;
-  --color-aqua: #22d3ee;
-  --color-mist: #f0f9ff;
+  --color-sky-soft: #cdeafd;
+  --color-aqua: #06c2e8;
+  --color-mist: #e6f4fe;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Inter", ui-sans-system, system-ui, sans-serif;
 }
