@@ -15,7 +15,11 @@ connect_args = (
     if settings.database_url.startswith("sqlite")
     else {}
 )
-engine = create_engine(settings.database_url, connect_args=connect_args)
+# pool_pre_ping: Neon/Render sleep and drop idle connections; test each
+# pooled connection before use so a stale one is replaced, not errored.
+engine = create_engine(
+    settings.database_url, connect_args=connect_args, pool_pre_ping=True
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

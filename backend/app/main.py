@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from app.api.chat import router as chat_router
 from app.api.routes import router as api_router
 from app.config import settings
-from app.db import engine
+from app.db import SessionLocal, engine
 from app.errors import AppError
 from app.mcp_server.auth import BearerAuthMiddleware
 from app.mcp_server.server import make_mcp_server
@@ -28,7 +28,14 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        Base.metadata.create_all(bind=engine)  # idempotent; seed is separate
+        Base.metadata.create_all(bind=engine)  # idempotent
+        # Auto-seed an empty database (first deploy, or a reset DB) so the
+        # live link never opens on an empty catalogue. seed_database is
+        # idempotent: with restaurants present this is a quick count check.
+        from app.seed.generate import seed_database
+
+        with SessionLocal() as db:
+            seed_database(db)
         async with mcp_server.session_manager.run():
             yield
 
@@ -55,7 +62,7 @@ def create_app() -> FastAPI:
     @app.get("/")
     def root() -> dict:
         return {
-            "service": "Milo + Milo",
+            "service": "Omilo + Milo",
             "docs": "/docs",
             "health": "/health",
             "mcp_endpoint": "/mcp (Streamable HTTP, Bearer auth)",
