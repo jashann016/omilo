@@ -11,10 +11,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+import logging
+
 import httpx
 
 from app.config import settings
 from app.errors import AppError
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -22,6 +26,9 @@ class ToolCall:
     id: str
     name: str
     arguments: dict
+    # Gemini 2.5 attaches a thought signature (extra_content) to each tool
+    # call and rejects the next request if it is not echoed back verbatim.
+    extra_content: dict | None = None
 
 
 @dataclass
@@ -67,7 +74,14 @@ class OpenAICompatClient:
                     json=payload,
                 ) as response:
                     if response.status_code != 200:
-                        await response.aread()
+                        body = await response.aread()
+                        # Log the provider's reason server-side (never the
+                        # key); the user still gets the honest generic note.
+                        logger.warning(
+                            "LLM provider returned %s: %s",
+                            response.status_code,
+                            body[:500].decode("utf-8", "replace"),
+                        )
                         raise AppError(
                             "LLM_UNAVAILABLE",
                             "Milo is unavailable right now — you can still "
@@ -100,6 +114,8 @@ class OpenAICompatClient:
                             function = fragment.get("function") or {}
                             slot["name"] += function.get("name") or ""
                             slot["arguments"] += function.get("arguments") or ""
+                            if fragment.get("extra_content"):
+                                slot["extra_content"] = fragment["extra_content"]
         except httpx.HTTPError as exc:
             raise AppError(
                 "LLM_UNAVAILABLE",
@@ -119,6 +135,7 @@ class OpenAICompatClient:
                 id=slot["id"] or f"call_{index}",
                 name=slot["name"],
                 arguments=arguments if isinstance(arguments, dict) else {},
+                extra_content=slot.get("extra_content"),
             ))
         yield ("done", LLMResponse(
             content="".join(content_parts),

@@ -122,7 +122,11 @@ async def run_chat(db: Session, user: User, message: str, llm, executor):
             "tool_calls": [
                 {"id": c.id, "type": "function",
                  "function": {"name": c.name,
-                              "arguments": json.dumps(c.arguments)}}
+                              "arguments": json.dumps(c.arguments)},
+                 # Echo Gemini's thought signature back exactly as sent,
+                 # or the provider rejects the follow-up request.
+                 **({"extra_content": c.extra_content}
+                    if getattr(c, "extra_content", None) else {})}
                 for c in response.tool_calls
             ],
         })
