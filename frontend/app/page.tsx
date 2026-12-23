@@ -665,8 +665,19 @@ export default function Workspace() {
         <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-aqua/20" />
         <div className="pointer-events-none absolute -left-12 top-1/3 h-28 w-28 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -right-8 bottom-24 h-20 w-20 rounded-full bg-sky-300/15" />
-        <div className="pointer-events-none absolute left-3 top-24 h-3 w-3 rounded-full bg-white/25" />
-        <div className="pointer-events-none absolute right-4 top-64 h-2 w-2 rounded-full bg-white/30" />
+        {/* Same rising oxygen bubbles as the login page */}
+        {[
+          { left: "18%", size: 14, delay: "0s", duration: "12s" },
+          { left: "62%", size: 9, delay: "3s", duration: "10s" },
+          { left: "38%", size: 18, delay: "5.5s", duration: "14s" },
+          { left: "78%", size: 11, delay: "1.8s", duration: "11s" },
+          { left: "8%", size: 8, delay: "7s", duration: "9s" },
+        ].map((b, i) => (
+          <span key={i} className="bubble" style={{
+            left: b.left, width: b.size, height: b.size,
+            animationDelay: b.delay, animationDuration: b.duration,
+          }} />
+        ))}
         <button onClick={() => setRailOpen(false)} aria-label="Close panel"
           className="relative mb-7 font-display text-xl font-bold tracking-tight text-white transition hover:text-sky-200">Omilo</button>
         {railItem(<House size={21} />, "Home", view === "home", () => setView("home"))}
