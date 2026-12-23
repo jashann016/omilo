@@ -81,7 +81,7 @@ def create_eval_user(db: Session, data: EvalTokenIn) -> str:
     user = User(
         email=f"eval-{uuid.uuid4().hex}@oxieats.local",
         password_hash=None,
-        address="Eval address",
+        address="Sector 70",  # demo address that reads like a real one
         city=normalize_city(data.city),
         diet=data.diet,
         allergens=normalize_allergens(data.allergens),

@@ -86,10 +86,22 @@ const CUISINES = [
   { label: "Biryani", icon: <Soup size={24} />, img: "/food/biryani.jpg" },
   { label: "Chinese", icon: <Flame size={24} />, img: "/food/chinese.jpg" },
   { label: "South Indian", icon: <Leaf size={24} />, img: "/food/south-indian.jpg" },
-  { label: "Street Food", icon: <Salad size={24} />, img: "/food/punjabi.jpg" },
-  { label: "Italian", icon: <Pizza size={24} />, img: "/food/chinese.jpg" },
+  { label: "Street Food", icon: <Salad size={24} />, img: "/food/street-food.jpg" },
+  { label: "Italian", icon: <Pizza size={24} />, img: "/food/italian.jpg" },
 ];
-const FOOD_PHOTOS = ["/food/biryani.jpg", "/food/chinese.jpg", "/food/punjabi.jpg", "/food/south-indian.jpg"];
+// Human label first for users; the real MCP tool name stays visible small
+// beside it, so judges still see exactly which tool ran.
+const TOOL_LABELS: Record<string, string> = {
+  search_restaurants: "Searching restaurants",
+  get_menu: "Reading the menu",
+  add_to_cart: "Updating your cart",
+  view_cart: "Checking your cart",
+  preview_order: "Preparing your bill",
+  place_order: "Placing your order",
+  track_order: "Tracking your order",
+  cancel_order: "Cancelling your order",
+};
+const FOOD_PHOTOS = ["/food/biryani.jpg", "/food/chinese.jpg", "/food/punjabi.jpg", "/food/south-indian.jpg", "/food/street-food.jpg", "/food/italian.jpg"];
 
 // The MCP mark: two interlocking links, drawn as an original SVG in that spirit.
 function McpIcon({ size = 20 }: { size?: number }) {
@@ -192,7 +204,7 @@ export default function Workspace() {
         setProfile(r.user);
         const city = r.user.city ?? "Mohali";
         const data = await apiGet<{ restaurants: Restaurant[] }>(
-          `/api/restaurants?city=${encodeURIComponent(city)}`,
+          `/api/restaurants?city=${encodeURIComponent(city)}&limit=20`,
         ).catch(() => ({ restaurants: [] as Restaurant[] }));
         setRestaurants(data.restaurants);
         const picks: SafeDish[] = [];
@@ -274,7 +286,7 @@ export default function Workspace() {
       });
       setProfile(r.user);
       const data = await apiGet<{ restaurants: Restaurant[] }>(
-        `/api/restaurants?city=${encodeURIComponent(locCity)}`,
+        `/api/restaurants?city=${encodeURIComponent(locCity)}&limit=20`,
       ).catch(() => ({ restaurants: [] as Restaurant[] }));
       setRestaurants(data.restaurants);
       const picks: SafeDish[] = [];
@@ -668,6 +680,7 @@ export default function Workspace() {
                 </span>
               )}
             </h1>
+            {(view === "home" || view === "milo" || view === "browse" || view === "menu") && (
             <div className="mt-1 flex items-center gap-1.5">
               {stages.map((s, i) => (
                 <span key={s} className="flex items-center gap-1.5">
@@ -678,6 +691,7 @@ export default function Workspace() {
                 </span>
               ))}
             </div>
+            )}
           </div>
           <div className="hidden items-center gap-3 lg:flex">
             <button onClick={() => setView("milo")}
@@ -1683,7 +1697,8 @@ export default function Workspace() {
                                 {t.done ? (t.isError ? "✕" : <Check size={11} />) : (
                                   <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-primary" />
                                 )}
-                                {t.name}
+                                <span className="font-sans font-semibold">{TOOL_LABELS[t.name] ?? t.name}</span>
+                                <span className="opacity-60">{t.name}</span>
                                 <ChevronDown size={11} className="transition group-open:rotate-180" />
                               </summary>
                               {t.detail && (
