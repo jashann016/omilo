@@ -172,7 +172,7 @@ export default function Workspace() {
   const [menuRest, setMenuRest] = useState<Restaurant | null>(null);
   const [menuDishes, setMenuDishes] = useState<MenuDish[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
-  const [conflict, setConflict] = useState<{ dish: MenuDish } | null>(null);
+  const [conflict, setConflict] = useState<{ dish: { id: string; name: string } } | null>(null);
   const [browseQuery, setBrowseQuery] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -240,16 +240,7 @@ export default function Workspace() {
           `/api/restaurants?city=${encodeURIComponent(city)}&limit=20`,
         ).catch(() => ({ restaurants: [] as Restaurant[] }));
         setRestaurants(data.restaurants);
-        const picks: SafeDish[] = [];
-        for (const rest of data.restaurants.slice(0, 3)) {
-          const menu = await apiGet<{ dishes: (SafeDish & { compatible: boolean })[] }>(
-            `/api/restaurants/${rest.id}/menu`,
-          ).catch(() => ({ dishes: [] }));
-          for (const d of menu.dishes.filter((x) => x.compatible).slice(0, 2)) {
-            picks.push({ ...d, restaurant: rest.name });
-          }
-        }
-        setSafeDishes(picks.slice(0, 6));
+        await loadSafePicks(data.restaurants);
       })
       .catch(() => {});
     apiGet<Cart>("/api/cart").then(setCart).catch(() => {});
@@ -309,6 +300,32 @@ export default function Workspace() {
     );
   }
 
+  // Safe picks: six different dishes, never the same name twice. Bread
+  // staples (naan/roti/paratha) are sides, so at most one of them shows.
+  async function loadSafePicks(rests: Restaurant[]) {
+    const picks: SafeDish[] = [];
+    const seen = new Set<string>();
+    let breads = 0;
+    for (const rest of rests.slice(0, 6)) {
+      if (picks.length >= 6) break;
+      const menu = await apiGet<{ dishes: (SafeDish & { compatible: boolean })[] }>(
+        `/api/restaurants/${rest.id}/menu`,
+      ).catch(() => ({ dishes: [] }));
+      for (const d of menu.dishes.filter((x) => x.compatible)) {
+        if (picks.length >= 6) break;
+        const key = d.name.toLowerCase();
+        if (seen.has(key)) continue;
+        const isBread = /naan|roti|paratha/.test(key);
+        if (isBread && breads >= 1) continue;
+        seen.add(key);
+        if (isBread) breads += 1;
+        picks.push({ ...d, restaurant: rest.name });
+        if (picks.filter((x) => x.restaurant === rest.name).length >= 2) break;
+      }
+    }
+    setSafeDishes(picks);
+  }
+
   async function saveLocation() {
     try {
       const r = await apiPatch<{ user: Profile }>("/api/profile", {
@@ -322,16 +339,7 @@ export default function Workspace() {
         `/api/restaurants?city=${encodeURIComponent(locCity)}&limit=20`,
       ).catch(() => ({ restaurants: [] as Restaurant[] }));
       setRestaurants(data.restaurants);
-      const picks: SafeDish[] = [];
-      for (const rest of data.restaurants.slice(0, 3)) {
-        const menu = await apiGet<{ dishes: (SafeDish & { compatible: boolean })[] }>(
-          `/api/restaurants/${rest.id}/menu`,
-        ).catch(() => ({ dishes: [] }));
-        for (const d of menu.dishes.filter((x) => x.compatible).slice(0, 2)) {
-          picks.push({ ...d, restaurant: rest.name });
-        }
-      }
-      setSafeDishes(picks.slice(0, 6));
+      await loadSafePicks(data.restaurants);
       const full = [locLabel, locHouse.trim(), locAddress.trim(),
         locLandmark.trim() && `near ${locLandmark.trim()}`, locPin.trim()]
         .filter(Boolean).join(" · ");
@@ -432,7 +440,12 @@ export default function Workspace() {
       setCart(updated);
       setNotice(`${dish.name} added — Milo checked it against your guardrails.`);
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not add that dish.");
+      const msg = e instanceof Error ? e.message : "";
+      // Same 3A rule as the menu: ask before replacing, never show the
+      // backend's agent-facing wording to a person.
+      if (/conflict|another restaurant|CART_RESTAURANT|has items from/i.test(msg)) {
+        setConflict({ dish });
+      } else setNotice(msg || "Could not add that dish.");
     }
   }
 
@@ -449,7 +462,7 @@ export default function Workspace() {
   }
 
   // 3A: adding from another restaurant asks first — never silently clears.
-  async function addMenuDish(dish: MenuDish, replace = false) {
+  async function addMenuDish(dish: { id: string; name: string }, replace = false) {
     try {
       if (replace) await apiDelete<Cart>("/api/cart").catch(() => null);
       const updated = await apiPost<Cart>("/api/cart/items", {
@@ -459,7 +472,7 @@ export default function Workspace() {
       setNotice(`${dish.name} added to your cart.`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
-      if (!replace && /conflict|another restaurant|CART_RESTAURANT/i.test(msg)) {
+      if (!replace && /conflict|another restaurant|CART_RESTAURANT|has items from/i.test(msg)) {
         setConflict({ dish });
       } else setNotice(msg || "Could not add that dish.");
     }
