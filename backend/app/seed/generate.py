@@ -231,12 +231,54 @@ def seed_summary(restaurants: list[Restaurant], dishes: list[Dish]) -> dict:
     }
 
 
+# Staples every restaurant serves. Real menus always have breads; without
+# them "paneer tikka and two butter naan" can never be completed from one
+# restaurant and the agent searches forever. ensure_staples is idempotent
+# and also tops up a database seeded before staples existed.
+STAPLES = [
+    ("Butter Naan", "Breads", ["wheat", "milk"], 60),
+    ("Tandoori Roti", "Breads", ["wheat"], 40),
+]
+
+
+def ensure_staples(db: Session) -> int:
+    added = 0
+    restaurants = list(db.scalars(select(Restaurant)))
+    have = {
+        (d.restaurant_id, d.name)
+        for d in db.scalars(select(Dish).where(Dish.name.in_([n for n, *_ in STAPLES])))
+    }
+    for restaurant in restaurants:
+        for name, category, allergens, price in STAPLES:
+            if (restaurant.id, name) in have:
+                continue
+            db.add(Dish(
+                id=uuid.uuid5(NAMESPACE, f"dish:{restaurant.id}:staple:{name}"),
+                restaurant_id=restaurant.id,
+                name=name,
+                description=f"Fresh {name.lower()} from the tandoor.",
+                price_paise=price * 100,
+                category=category,
+                diet_category=Diet.VEG.value,
+                allergens=list(allergens),
+                may_contain=[],
+                spice_level=0,
+                is_available=True,
+                contains_prompt_injection=False,
+            ))
+            added += 1
+    if added:
+        db.commit()
+    return added
+
+
 def seed_database(db: Session, reset: bool = False) -> dict:
     """Insert the seed. Idempotent: a second run without --reset is a no-op."""
     Base.metadata.create_all(bind=db.get_bind())
     existing = db.scalar(select(func.count()).select_from(Restaurant))
     if existing and not reset:
-        return {"already_seeded": True, "restaurants": existing}
+        return {"already_seeded": True, "restaurants": existing,
+                "staples_added": ensure_staples(db)}
     if reset:
         db.execute(delete(Dish))
         db.execute(delete(Restaurant))
@@ -246,6 +288,7 @@ def seed_database(db: Session, reset: bool = False) -> dict:
     db.flush()  # restaurants first, so dish foreign keys resolve
     db.add_all(dishes)
     db.commit()
+    ensure_staples(db)
     return seed_summary(restaurants, dishes)
 
 

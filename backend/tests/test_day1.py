@@ -33,7 +33,7 @@ def test_seed_shape_and_coverage():
     for dish in dishes:
         by_restaurant[dish.restaurant_id].append(dish)
     for menu in by_restaurant.values():
-        assert len(menu) == 25
+        assert len(menu) == 25  # staples are added by ensure_staples, not here
         assert Counter(d.diet_category for d in menu) == {
             "jain": 5, "veg": 8, "eggetarian": 4, "nonveg": 8
         }
