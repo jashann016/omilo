@@ -824,7 +824,7 @@ export default function Workspace() {
     <main className="relative flex h-screen bg-gradient-to-br from-mist via-cream to-sky-soft/60">
       {/* Left rail */}
       {railOpen ? (
-      <nav className="rail-in relative hidden w-24 shrink-0 flex-col items-center gap-1.5 overflow-hidden bg-gradient-to-b from-deep via-[#0a4a7d] to-primary-dark px-3 py-6 shadow-2xl shadow-sky-900/20 md:flex">
+      <nav className="rail-in relative hidden w-24 shrink-0 flex-col items-center gap-1.5 overflow-hidden bg-[linear-gradient(180deg,#0b3c6c_0,#0b3c6c_82px,#0a4a7d_83px,#0369a1_100%)] px-3 pb-6 pt-[104px] shadow-2xl shadow-sky-900/20 md:flex">
         <div className="pointer-events-none absolute -left-12 top-1/3 h-28 w-28 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -right-8 bottom-24 h-20 w-20 rounded-full bg-sky-300/15" />
         {/* Oxygen bubbles rise the full rail and burst into the Omilo blob */}
@@ -842,8 +842,6 @@ export default function Workspace() {
             ["--drift" as string]: b.drift,
           } as React.CSSProperties} />
         ))}
-        <button onClick={() => setRailOpen(false)} aria-label="Close panel"
-          className="omilo-blob blob-merge relative mb-7 mt-1 flex h-[58px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110">Omilo</button>
         {railItem(<House size={21} />, "Home", view === "home", () => setView("home"))}
         {railItem(<MessageCircle size={21} />, "Milo AI", view === "milo", () => setView("milo"))}
         {railItem(<Search size={20} />, "Search", view === "browse" || view === "menu", () => setView("browse"))}
@@ -867,12 +865,13 @@ export default function Workspace() {
         </button>
       </nav>
       ) : (
-        /* Panel closed: the same breathing blob floats; content runs to the extreme left */
-        <button onClick={() => setRailOpen(true)} aria-label="Open panel"
-          className="omilo-blob absolute left-4 top-3.5 z-[60] hidden h-[52px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110 md:flex">
-          Omilo
-        </button>
+        null
       )}
+      {/* The Omilo blob never moves: panel opens beneath it, bubbles burst into it */}
+      <button onClick={() => setRailOpen(!railOpen)} aria-label={railOpen ? "Close panel" : "Open panel"}
+        className="omilo-blob absolute left-2 top-3.5 z-[60] hidden h-[58px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110 md:flex">
+        Omilo
+      </button>
 
       {/* Centre chat */}
       <section className="relative flex min-w-0 flex-1 flex-col">
