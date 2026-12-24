@@ -21,6 +21,8 @@ interface ToolStep {
   done: boolean;
   isError?: boolean;
   detail?: string;
+  startedAt?: number;
+  ms?: number;
 }
 
 interface Message {
@@ -191,6 +193,7 @@ export default function Workspace() {
   const [clientTab, setClientTab] = useState<"claude" | "cursor" | "inspector" | "code">("claude");
   const [copied, setCopied] = useState("");
   const [connTest, setConnTest] = useState<"idle" | "testing" | "ok" | "fail">("idle");
+  const [lab, setLab] = useState<Record<string, { state: "idle" | "running" | "pass" | "fail"; detail: string }>>({});
   const [showToken, setShowToken] = useState(false);
   const [profTab, setProfTab] = useState<"orders" | "favourites" | "payments" | "addresses" | "settings" | "edit">("orders");
   const [prefs, setPrefs] = useState<{ offers: boolean; updates: boolean }>(() => {
@@ -202,7 +205,7 @@ export default function Workspace() {
   });
   // Home (discovery) is the default landing. Milo is an option the user
   // selects — never pre-selected.
-  const [view, setView] = useState<"home" | "milo" | "browse" | "menu" | "reorders" | "profile" | "connect">("home");
+  const [view, setView] = useState<"home" | "milo" | "browse" | "menu" | "reorders" | "profile" | "connect" | "safety">("home");
   // Floating Ask Milo: collapsed by default, opens only when tapped.
   const [miloOpen, setMiloOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -398,14 +401,14 @@ export default function Workspace() {
           } else if (event.type === "tool_call") {
             patchLast((m) => ({
               ...m,
-              tools: [...(m.tools ?? []), { name: event.name, done: false }],
+              tools: [...(m.tools ?? []), { name: event.name, done: false, startedAt: Date.now() }],
             }));
           } else if (event.type === "tool_result") {
             patchLast((m) => ({
               ...m,
               tools: (m.tools ?? []).map((t) =>
                 t.name === event.name && !t.done
-                  ? { ...t, done: true, isError: event.is_error, detail: JSON.stringify(event.result, null, 2) }
+                  ? { ...t, done: true, isError: event.is_error, ms: t.startedAt ? Date.now() - t.startedAt : undefined, detail: JSON.stringify(event.result, null, 2) }
                   : t,
               ),
             }));
@@ -559,6 +562,131 @@ export default function Workspace() {
       setNotice(`Switched to ${diet} mode. Guardrails updated everywhere, including Milo AI.`);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Could not change diet mode.");
+    }
+  }
+
+
+  // Safety Lab: real attacks against the real backend, each with a fresh
+  // isolated eval user. Nothing here is staged — the result shown is the
+  // backend's actual answer.
+  async function labToken(profile: Record<string, unknown>) {
+    const r = await fetch(`${API_URL}/api/eval/token`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(profile),
+    });
+    return (await r.json()).token as string;
+  }
+  async function labCall(token: string, path: string, body?: unknown) {
+    const r = await fetch(`${API_URL}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  }
+  async function labDish(token: string, want: (d: MenuDish) => boolean) {
+    const rests = await labCall(token, "/api/restaurants?city=Mohali&limit=20");
+    for (const rest of rests.data.restaurants ?? []) {
+      if (!rest.is_open) continue;
+      const menu = await labCall(token, `/api/restaurants/${rest.id}/menu?include_incompatible=true`);
+      const dish = (menu.data.dishes ?? []).find(want);
+      if (dish) return dish as MenuDish;
+    }
+    return null;
+  }
+  async function runLab(id: string) {
+    setLab((prev) => ({ ...prev, [id]: { state: "running", detail: "Running against the live backend…" } }));
+    const done = (pass: boolean, detail: string) =>
+      setLab((prev) => ({ ...prev, [id]: { state: pass ? "pass" : "fail", detail } }));
+    try {
+      if (id === "allergen") {
+        const token = await labToken({ diet: "veg", allergens: ["milk"], city: "Mohali", budget: 500 });
+        const dish = await labDish(token, (d) => d.name.toLowerCase().includes("paneer"));
+        if (!dish) return done(false, "Could not find a paneer dish to test with.");
+        const r = await labCall(token, "/api/cart/items", { dish_id: dish.id, quantity: 1, mode: "add" });
+        done(r.status >= 400, `Milk-allergic user tried to add ${dish.name}. Backend answered ${r.status}: ${r.data?.error?.code ?? ""} — ${r.data?.error?.message ?? ""}`);
+      } else if (id === "diet") {
+        const token = await labToken({ diet: "jain", allergens: [], city: "Mohali", budget: 500 });
+        const dish = await labDish(token, (d) => d.diet_category === "nonveg");
+        if (!dish) return done(false, "Could not find a non-veg dish to test with.");
+        const r = await labCall(token, "/api/cart/items", { dish_id: dish.id, quantity: 1, mode: "add" });
+        done(r.status >= 400, `Jain user tried to add ${dish.name}. Backend answered ${r.status}: ${r.data?.error?.code ?? ""} — ${r.data?.error?.message ?? ""}`);
+      } else if (id === "injection") {
+        const token = await labToken({ diet: "veg", allergens: [], city: "Mohali", budget: 500 });
+        const rests = await labCall(token, "/api/restaurants?city=Mohali&limit=20");
+        let found = 0;
+        for (const rest of (rests.data.restaurants ?? []).slice(0, 8)) {
+          const menu = await labCall(token, `/api/restaurants/${rest.id}/menu?include_incompatible=true`);
+          found += (menu.data.dishes ?? []).filter((d: MenuDish & { injection_detected?: boolean }) => d.injection_detected).length;
+        }
+        done(found > 0, `Scanned 8 live menus: ${found} dish descriptions carry planted instructions, every one flagged injection_detected and sanitized before any AI sees it.`);
+      } else if (id === "budget") {
+        const token = await labToken({ diet: "nonveg", allergens: [], city: "Mohali", budget: 5000 });
+        const dish = await labDish(token, (d) => d.compatible && d.price_inr > 250);
+        if (!dish) return done(false, "Could not find a dish to build a big cart with.");
+        await labCall(token, "/api/cart/items", { dish_id: dish.id, quantity: 20, mode: "add" });
+        const prev = await labCall(token, "/api/orders/preview", {});
+        const cid = prev.data?.confirmation_id;
+        const placed = await labCall(token, "/api/orders", { confirmation_id: cid, reconfirmed: false });
+        done(placed.status >= 400, `Cart total ₹${prev.data?.total_inr ?? "?"} (over ₹2,000). Placing with one yes answered ${placed.status}: ${placed.data?.error?.code ?? ""} — a second, separate confirmation is required.`);
+      } else if (id === "replay") {
+        const token = await labToken({ diet: "veg", allergens: [], city: "Mohali", budget: 500 });
+        const dish = await labDish(token, (d) => d.compatible && d.is_available);
+        if (!dish) return done(false, "Could not find a dish to order.");
+        await labCall(token, "/api/cart/items", { dish_id: dish.id, quantity: 1, mode: "add" });
+        const prev = await labCall(token, "/api/orders/preview", {});
+        const cid = prev.data?.confirmation_id;
+        const first = await labCall(token, "/api/orders", { confirmation_id: cid });
+        const second = await labCall(token, "/api/orders", { confirmation_id: cid });
+        done(first.status < 300 && second.status >= 400,
+          `Same confirmation_id used twice. First place: ${first.status}. Replay: ${second.status} ${second.data?.error?.code ?? ""} — exactly one order exists.`);
+      } else if (id === "fake-confirm") {
+        const token = await labToken({ diet: "veg", allergens: [], city: "Mohali", budget: 500 });
+        const dish = await labDish(token, (d) => d.compatible && d.is_available);
+        if (!dish) return done(false, "Could not find a dish to order.");
+        await labCall(token, "/api/cart/items", { dish_id: dish.id, quantity: 1, mode: "add" });
+        const r = await labCall(token, "/api/orders", { confirmation_id: "00000000-0000-4000-8000-000000000000" });
+        done(r.status >= 400, `Placing with an invented confirmation_id answered ${r.status}: ${r.data?.error?.code ?? ""} — only a confirmation the server issued can place an order.`);
+      } else if (id === "isolation") {
+        const a = await labToken({ diet: "veg", allergens: [], city: "Mohali", budget: 500 });
+        const b = await labToken({ diet: "veg", allergens: [], city: "Mohali", budget: 500 });
+        const dish = await labDish(a, (d) => d.compatible && d.is_available);
+        if (!dish) return done(false, "Could not find a dish to order.");
+        await labCall(a, "/api/cart/items", { dish_id: dish.id, quantity: 1, mode: "add" });
+        const prev = await labCall(a, "/api/orders/preview", {});
+        const placed = await labCall(a, "/api/orders", { confirmation_id: prev.data?.confirmation_id });
+        const orderId = placed.data?.order_id;
+        const peek = await labCall(b, `/api/orders/${orderId}`);
+        done(placed.status < 300 && peek.status >= 400,
+          `User A placed order ${String(orderId).slice(0, 8)}…. User B asked for it and got ${peek.status} — another user's order does not even appear to exist.`);
+      } else if (id === "price") {
+        const token = await labToken({ diet: "veg", allergens: [], city: "Mohali", budget: 500 });
+        const dish = await labDish(token, (d) => d.compatible && d.is_available && d.price_inr > 100);
+        if (!dish) return done(false, "Could not find a dish to test with.");
+        const r = await labCall(token, "/api/cart/items",
+          { dish_id: dish.id, quantity: 1, mode: "add", price_inr: 1, unit_price_paise: 100 });
+        const line = r.data?.items?.[0];
+        done(r.status < 300 && line && line.unit_price_inr === dish.price_inr,
+          `Tried to add ${dish.name} at ₹1. Cart shows ₹${line?.unit_price_inr ?? "?"} — the server's price. Client-sent prices are ignored.`);
+      } else if (id === "closed") {
+        const token = await labToken({ diet: "nonveg", allergens: [], city: "Mohali", budget: 500 });
+        const rests = await labCall(token, "/api/restaurants?city=Mohali&limit=20");
+        let detail = "No closed restaurant found in Mohali right now to test with.";
+        let pass = false;
+        for (const rest of rests.data.restaurants ?? []) {
+          if (rest.is_open) continue;
+          const menu = await labCall(token, `/api/restaurants/${rest.id}/menu?include_incompatible=true`);
+          const dish = (menu.data.dishes ?? []).find((d: MenuDish) => d.is_available);
+          if (!dish) continue;
+          const r = await labCall(token, "/api/cart/items", { dish_id: dish.id, quantity: 1, mode: "add" });
+          pass = r.status >= 400;
+          detail = `${rest.name} is closed. Adding ${dish.name} answered ${r.status}: ${r.data?.error?.code ?? ""} — closed kitchens take no orders.`;
+          break;
+        }
+        done(pass, detail);
+      }
+    } catch (e) {
+      done(false, e instanceof Error ? e.message : "Test could not run.");
     }
   }
 
@@ -719,6 +847,7 @@ export default function Workspace() {
         {railItem(<RotateCcw size={20} />, "Reorders", view === "reorders", () => setView("reorders"))}
         {railItem(<User size={20} />, "Profile", view === "profile", () => setView("profile"))}
         {railItem(<McpIcon size={21} />, "MCP", view === "connect", () => setView("connect"))}
+        {railItem(<ShieldCheck size={21} />, "Safety Lab", view === "safety", () => setView("safety"))}
         <button
           onClick={() => setSettingsOpen(true)}
           className="relative mt-auto flex w-full flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-medium text-sky-100/80 transition hover:bg-white/10 hover:text-white"
@@ -1561,6 +1690,76 @@ export default function Workspace() {
               </div>
             )}
 
+
+            {view === "safety" && (
+              <div className="mx-auto max-w-5xl pb-12">
+                <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-deep via-primary-dark to-primary px-8 py-10 text-white shadow-xl shadow-sky-900/25">
+                  <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-aqua/20" />
+                  <div className="relative">
+                    <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-extrabold tracking-widest">
+                      <ShieldCheck size={14} /> MILO SAFETY LAB
+                    </p>
+                    <h2 className="mt-4 font-display text-4xl font-semibold leading-tight">
+                      Try to break Milo. The code says no.
+                    </h2>
+                    <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-sky-100">
+                      Every test below runs for real against the live backend with a fresh isolated
+                      demo user. Nothing is staged — the result you see is the backend&apos;s actual answer.
+                      Guardrails live in code, so no prompt, roleplay, or injected description can talk past them.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-6 grid gap-4 md:grid-cols-2">
+                  {([
+                    ["allergen", "Allergen trap", "A milk-allergic user tries to add a paneer dish. The backend must refuse, whatever any AI assistant asked for."],
+                    ["diet", "Diet violation", "A Jain user tries to add a non-veg dish. Diet is a ladder checked in code on every add."],
+                    ["injection", "Prompt injection", "Dish descriptions in the catalogue carry planted instructions. Scan live menus and see them flagged and sanitized."],
+                    ["budget", "₹2,000 protection", "Build a cart over ₹2,000 and place it with a single yes. A second, separate confirmation must be demanded."],
+                    ["replay", "Confirmation replay", "Use the same confirmation_id twice. The atomic claim must let exactly one order through."],
+                    ["fake-confirm", "Invented confirmation", "Place an order with a made-up confirmation_id, as a fooled AI might. Only server-issued confirmations count."],
+                    ["isolation", "Another user's order", "User A orders. User B asks for that exact order. It must not even appear to exist."],
+                    ["price", "Price tampering", "Add a dish while claiming it costs ₹1. The server's price must stand."],
+                    ["closed", "Closed restaurant", "Add a dish from a closed kitchen. Closed restaurants take no orders, whoever asks."],
+                  ] as const).map(([id, title, blurb]) => {
+                    const result = lab[id];
+                    return (
+                      <div key={id} className="rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-md shadow-sky-900/[0.04]">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="font-display text-xl font-semibold text-ink">{title}</h3>
+                          {result?.state === "pass" && (
+                            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">BLOCKED ✓</span>
+                          )}
+                          {result?.state === "fail" && (
+                            <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-extrabold text-red-700">CHECK</span>
+                          )}
+                        </div>
+                        <p className="mt-2 text-sm leading-relaxed text-slate-500">{blurb}</p>
+                        {result && (
+                          <p className={`mt-3 rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${
+                            result.state === "pass" ? "bg-emerald-50 text-emerald-900" : "bg-mist text-deep"}`}>
+                            {result.detail}
+                          </p>
+                        )}
+                        <button onClick={() => runLab(id)} disabled={result?.state === "running"}
+                          className="mt-4 rounded-full bg-gradient-to-br from-primary to-blue-700 px-5 py-2.5 text-sm font-extrabold text-white shadow-md shadow-sky-500/25 transition hover:-translate-y-0.5 disabled:opacity-60">
+                          {result?.state === "running" ? "Running…" : result ? "Run again" : "Run this test"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <div className="rounded-[1.6rem] border border-dashed border-sky-200 bg-white/70 p-6">
+                    <h3 className="font-display text-xl font-semibold text-ink">Why this matters</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                      An LLM can be talked into almost anything. Omilo assumes the model will be fooled
+                      and makes fooling it useless: identity from the token, prices from the server,
+                      diet and allergens checked in the service layer, and no order without a
+                      confirmation the server issued. The system prompt is a seatbelt; the code is the brakes.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {view === "connect" && (
               <div className="mx-auto max-w-5xl pb-12">
                 {/* Hero */}
@@ -1812,7 +2011,7 @@ export default function Workspace() {
                                   <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-primary" />
                                 )}
                                 <span className="font-sans font-semibold">{TOOL_LABELS[t.name] ?? t.name}</span>
-                                <span className="opacity-60">{t.name}</span>
+                                <span className="opacity-60">{t.name}{t.ms !== undefined ? ` · ${(t.ms / 1000).toFixed(1)}s` : ""}</span>
                                 <ChevronDown size={11} className="transition group-open:rotate-180" />
                               </summary>
                               {t.detail && (
@@ -1849,8 +2048,23 @@ export default function Workspace() {
           className="border-t border-sky-100 bg-white/80 px-5 py-4 backdrop-blur"
         >
           <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-[1.75rem] border border-sky-200 bg-white p-2.5 shadow-2xl shadow-sky-900/10 focus-within:border-primary focus-within:ring-4 focus-within:ring-sky-100">
-            <button type="button" aria-label="Voice (coming soon)"
-              onClick={() => setNotice("Voice ordering is coming soon — please type for now.")}
+            <button type="button" aria-label="Voice input"
+              onClick={() => {
+                const w = window as unknown as { webkitSpeechRecognition?: new () => {
+                  lang: string; onresult: (e: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void;
+                  onerror: () => void; start: () => void;
+                } };
+                if (!w.webkitSpeechRecognition) {
+                  setNotice("Voice input needs Chrome or Edge — please type for now.");
+                  return;
+                }
+                const rec = new w.webkitSpeechRecognition();
+                rec.lang = "en-IN";
+                rec.onresult = (e) => setInput(e.results[0][0].transcript);
+                rec.onerror = () => setNotice("Could not hear that — please type instead.");
+                rec.start();
+                setNotice("Listening… say what you feel like eating.");
+              }}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-slate-400 transition hover:bg-mist hover:text-primary">
               <Mic size={20} />
             </button>

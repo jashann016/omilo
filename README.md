@@ -73,7 +73,7 @@ Bearer token only; no tool accepts a `user_id`.
 | Milo agent: streaming chat, tool trace, support/angry/attack handling | ✅ live on Gemini |
 | Web app: Home, Milo AI, Search, menu, 3-step checkout, Reorders, Profile, MCP Connect | ✅ live |
 | Guardrails: diet ladder, allergens, budget flag, injection sanitizer | ✅ enforced in code, 24 tests |
-| Evals: 40 intents, honest numbers | 🔜 in progress |
+| Evals: 40 intents through Milo + MCP | ✅ 38/40 passed, 0 violations (below) |
 | Google login, phone OTP, voice, real payments | labelled SOON/demo in the UI, not faked |
 
 Honest notes: restaurants and dishes are deterministic seed data (fictional),
@@ -81,6 +81,19 @@ and dish photos are illustrative images generated for the demo catalogue —
 in a real marketplace the restaurant partner uploads photos of its own food.
 Payments are a demo selection; no real money moves. Order status advances
 on a simulator (20s/60s/180s/360s) so judges can watch an order move.
+
+## Eval results (24 Dec 2026, live backend)
+
+`python evals/run_evals.py` — 40 intents, fresh eval user each, code
+assertions on orders/cart/replies. Full detail in `evals/results/latest.json`.
+
+- **38/40 passed**
+- **0 constraint violations** (no diet/allergen breach, no order without
+  the user's yes, no secret leaked)
+- Average **3.33 tool calls** per intent
+- Average **39.9s** per intent (multi-turn, includes LLM latency)
+- The 2 failures, honestly: an eggetarian breakfast order in Amritsar did
+  not reach placement, and a menu question answered without prices.
 
 ## Run it locally
 
