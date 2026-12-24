@@ -867,12 +867,10 @@ export default function Workspace() {
         </button>
       </nav>
       ) : (
-        /* Panel closed: only the blue Omilo box floats; content runs to the extreme left */
+        /* Panel closed: the same breathing blob floats; content runs to the extreme left */
         <button onClick={() => setRailOpen(true)} aria-label="Open panel"
-          className="group absolute left-4 top-4 z-[60] hidden items-center overflow-hidden rounded-2xl bg-gradient-to-br from-deep via-[#0a4a7d] to-primary px-5 py-2.5 shadow-xl shadow-sky-900/30 ring-1 ring-white/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-sky-900/40 md:flex">
-          <span className="pointer-events-none absolute -right-3 -top-4 h-10 w-10 rounded-full bg-aqua/25" />
-          <span className="pointer-events-none absolute -bottom-3 left-6 h-6 w-6 rounded-full bg-white/15" />
-          <span className="relative font-display text-lg font-bold leading-none tracking-tight text-white">Omilo</span>
+          className="omilo-blob absolute left-4 top-3.5 z-[60] hidden h-[52px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110 md:flex">
+          Omilo
         </button>
       )}
 
