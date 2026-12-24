@@ -67,9 +67,9 @@ body {
 /* Left panel glides in when it auto-opens shortly after landing. */
 @keyframes rail-in {
   /* Panel drops down from beneath the header line, under the blob. */
-  0% { transform: translateY(-102%); opacity: .3; }
-  70% { transform: translateY(1.2%); opacity: 1; }
-  100% { transform: translateY(0); opacity: 1; }
+  0% { transform: translateX(-104%); opacity: .3; }
+  70% { transform: translateX(1.5%); opacity: 1; }
+  100% { transform: translateX(0); opacity: 1; }
 }
 .rail-in { animation: rail-in .8s cubic-bezier(.22,1,.36,1); }
 
@@ -83,7 +83,7 @@ body {
 }
 .omilo-blob {
   background: linear-gradient(115deg, #7dd3fc 0%, #06c2e8 38%, #0288d8 72%, #0369a1 100%);
-  box-shadow: 0 14px 30px rgba(6,194,232,.5), inset 0 3px 10px rgba(255,255,255,.65), inset 0 -6px 12px rgba(11,60,108,.35);
+  box-shadow: 0 8px 18px rgba(2,136,216,.28), inset 0 2px 6px rgba(255,255,255,.45), inset 0 -5px 10px rgba(11,60,108,.3);
   animation: blob-wobble 6s ease-in-out infinite;
 }
 

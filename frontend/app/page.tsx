@@ -875,7 +875,7 @@ export default function Workspace() {
 
       {/* Centre chat */}
       <section className="relative flex min-w-0 flex-1 flex-col">
-        <header className={`relative z-50 flex items-center justify-between border-b border-sky-100/80 bg-white/80 py-4 pr-7 shadow-sm backdrop-blur transition-all ${railOpen ? "pl-7" : "pl-40"}`}>
+        <header className={`relative z-50 flex items-center justify-between bg-white/80 py-4 pr-7 backdrop-blur transition-all ${railOpen ? "pl-7" : "pl-40"}`}>
           <div>
             <h1 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
               <button onClick={() => { setLocCity(profile?.city ?? "Mohali"); setLocAddress(profile?.address ?? ""); setLocationOpen(true); }}
