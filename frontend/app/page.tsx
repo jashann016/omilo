@@ -825,24 +825,25 @@ export default function Workspace() {
       {/* Left rail */}
       {railOpen ? (
       <nav className="rail-in relative hidden w-24 shrink-0 flex-col items-center gap-1.5 overflow-hidden bg-gradient-to-b from-deep via-[#0a4a7d] to-primary-dark px-3 py-6 shadow-2xl shadow-sky-900/20 md:flex">
-        <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-aqua/20" />
         <div className="pointer-events-none absolute -left-12 top-1/3 h-28 w-28 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -right-8 bottom-24 h-20 w-20 rounded-full bg-sky-300/15" />
-        {/* Same rising oxygen bubbles as the login page */}
+        {/* Oxygen bubbles rise the full rail and burst into the Omilo blob */}
         {[
-          { left: "18%", size: 14, delay: "0s", duration: "12s" },
-          { left: "62%", size: 9, delay: "3s", duration: "10s" },
-          { left: "38%", size: 18, delay: "5.5s", duration: "14s" },
-          { left: "78%", size: 11, delay: "1.8s", duration: "11s" },
-          { left: "8%", size: 8, delay: "7s", duration: "9s" },
+          { left: "18%", size: 16, delay: "0s", duration: "9s", drift: "22px" },
+          { left: "62%", size: 12, delay: "2.4s", duration: "8s", drift: "-14px" },
+          { left: "38%", size: 20, delay: "4.6s", duration: "11s", drift: "8px" },
+          { left: "78%", size: 14, delay: "1.4s", duration: "8.6s", drift: "-26px" },
+          { left: "8%", size: 11, delay: "6s", duration: "7.4s", drift: "30px" },
+          { left: "48%", size: 13, delay: "3.4s", duration: "9.6s", drift: "-2px" },
         ].map((b, i) => (
-          <span key={i} className="bubble" style={{
+          <span key={i} className="bubble-burst" style={{
             left: b.left, width: b.size, height: b.size,
             animationDelay: b.delay, animationDuration: b.duration,
-          }} />
+            ["--drift" as string]: b.drift,
+          } as React.CSSProperties} />
         ))}
         <button onClick={() => setRailOpen(false)} aria-label="Close panel"
-          className="relative mb-7 font-display text-xl font-bold tracking-tight text-white transition hover:text-sky-200">Omilo</button>
+          className="omilo-blob relative mb-7 mt-1 flex h-[58px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110">Omilo</button>
         {railItem(<House size={21} />, "Home", view === "home", () => setView("home"))}
         {railItem(<MessageCircle size={21} />, "Milo AI", view === "milo", () => setView("milo"))}
         {railItem(<Search size={20} />, "Search", view === "browse" || view === "menu", () => setView("browse"))}

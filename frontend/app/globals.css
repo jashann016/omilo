@@ -71,6 +71,39 @@ body {
 }
 .rail-in { animation: rail-in .65s cubic-bezier(.22,1,.36,1); }
 
+/* Omilo liquid blob at the top of the rail: a water drop that slowly
+   breathes, changing shape like a merging droplet. */
+@keyframes blob-wobble {
+  /* Tilted droplet: left side dips, right side lifts. */
+  0%, 100% { border-radius: 58% 42% 55% 45% / 55% 48% 52% 45%; transform: rotate(-9deg) scale(1); }
+  33% { border-radius: 45% 55% 48% 52% / 52% 58% 42% 48%; transform: rotate(-7deg) scale(1.04); }
+  66% { border-radius: 52% 48% 60% 40% / 45% 52% 48% 55%; transform: rotate(-10deg) scale(.98); }
+}
+.omilo-blob {
+  background: linear-gradient(115deg, #7dd3fc 0%, #06c2e8 38%, #0288d8 72%, #0369a1 100%);
+  box-shadow: 0 14px 30px rgba(6,194,232,.5), inset 0 3px 10px rgba(255,255,255,.65), inset 0 -6px 12px rgba(11,60,108,.35);
+  animation: blob-wobble 6s ease-in-out infinite;
+}
+
+/* Rail bubbles rise the full height and burst into the Omilo blob:
+   they drift toward the centre as they climb, then pop — a quick
+   swell, a ring flash, gone — right where the blob sits. */
+@keyframes bubble-burst {
+  0% { transform: translate(0, 0) scale(.7); opacity: 0; }
+  10% { opacity: .85; }
+  70% { opacity: .8; }
+  88% { transform: translate(var(--drift, 0px), calc(-100vh + 124px)) scale(1); opacity: .9; }
+  94% { transform: translate(var(--drift, 0px), calc(-100vh + 104px)) scale(1.9); opacity: .35; }
+  100% { transform: translate(var(--drift, 0px), calc(-100vh + 100px)) scale(2.6); opacity: 0; }
+}
+.bubble-burst {
+  position: absolute; bottom: -30px; border-radius: 9999px;
+  background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.95), rgba(186,230,253,.35) 55%, rgba(56,189,248,.25));
+  border: 1px solid rgba(255,255,255,.65);
+  animation: bubble-burst linear infinite;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bubble, .rise, .typing-dot, .safety-glow, .rail-in { animation: none; opacity: 1; }
+  .bubble, .rise, .typing-dot, .safety-glow, .rail-in, .omilo-blob, .bubble-burst { animation: none; opacity: 1; }
 }
