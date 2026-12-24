@@ -67,10 +67,11 @@ body {
 /* Left panel glides in when it auto-opens shortly after landing. */
 @keyframes rail-in {
   /* Panel drops down from beneath the header line, under the blob. */
-  from { transform: translateY(-102%); opacity: .4; }
-  to { transform: translateY(0); opacity: 1; }
+  0% { transform: translateY(-102%); opacity: .3; }
+  70% { transform: translateY(1.2%); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
 }
-.rail-in { animation: rail-in .65s cubic-bezier(.22,1,.36,1); }
+.rail-in { animation: rail-in .8s cubic-bezier(.22,1,.36,1); }
 
 /* Omilo liquid blob at the top of the rail: a water drop that slowly
    breathes, changing shape like a merging droplet. */
