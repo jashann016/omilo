@@ -843,7 +843,7 @@ export default function Workspace() {
           } as React.CSSProperties} />
         ))}
         <button onClick={() => setRailOpen(false)} aria-label="Close panel"
-          className="omilo-blob relative mb-7 mt-1 flex h-[58px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110">Omilo</button>
+          className="omilo-blob blob-merge relative mb-7 mt-1 flex h-[58px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110">Omilo</button>
         {railItem(<House size={21} />, "Home", view === "home", () => setView("home"))}
         {railItem(<MessageCircle size={21} />, "Milo AI", view === "milo", () => setView("milo"))}
         {railItem(<Search size={20} />, "Search", view === "browse" || view === "menu", () => setView("browse"))}

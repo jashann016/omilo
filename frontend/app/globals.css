@@ -104,6 +104,16 @@ body {
   pointer-events: none;
 }
 
+/* Merging: when the panel opens, the corner blob glides into its panel
+   seat — same droplet, travelling — with a soft splash of light as it lands. */
+@keyframes blob-merge {
+  0% { transform: translate(-14px, -16px) rotate(-9deg) scale(1.12); filter: brightness(1.25); }
+  55% { transform: translate(3px, 2px) rotate(-7deg) scale(.96); filter: brightness(1.12); }
+  78% { transform: translate(-1px, -1px) rotate(-9deg) scale(1.03); }
+  100% { transform: translate(0, 0) rotate(-9deg) scale(1); filter: brightness(1); }
+}
+.blob-merge { animation: blob-merge .7s cubic-bezier(.22,1,.36,1), blob-wobble 6s ease-in-out .7s infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .bubble, .rise, .typing-dot, .safety-glow, .rail-in, .omilo-blob, .bubble-burst { animation: none; opacity: 1; }
+  .bubble, .rise, .typing-dot, .safety-glow, .rail-in, .omilo-blob, .bubble-burst, .blob-merge { animation: none; opacity: 1; }
 }
