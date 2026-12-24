@@ -137,16 +137,12 @@ function dishPhoto(name: string): string {
 }
 const FOOD_PHOTOS = ["/food/biryani.jpg", "/food/chinese.jpg", "/food/punjabi.jpg", "/food/south-indian.jpg", "/food/street-food.jpg", "/food/italian.jpg"];
 
-// The MCP mark: two interlocking links, drawn as an original SVG in that spirit.
+// The official Model Context Protocol mark (CC0 drawing via SVG Logos),
+// used only to indicate MCP compatibility — never as our own brand.
 function McpIcon({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <path d="M9.5 14.5 14.5 9.5" />
-      <path d="M11 5.5 13.5 3a3.54 3.54 0 0 1 5 5L16 10.5" />
-      <path d="M13 18.5 10.5 21a3.54 3.54 0 0 1-5-5L8 13.5" />
-      <path d="M8.5 8.5 6 6a3.54 3.54 0 0 1 5-5l2.5 2.5" opacity="0" />
-      <path d="M15.5 15.5 18 18a3.54 3.54 0 0 0 5-5l-2.5-2.5" opacity="0" />
+    <svg width={size} height={size} viewBox="0 0 256 285" fill="currentColor" aria-hidden="true">
+      <path d="M184.913 14.498c11.45 11.45 16.119 27.115 14.005 42.002c14.886-2.115 30.551 2.554 42.005 14.008l.578.578c19.332 19.331 19.332 50.674 0 70.005L140.199 242.394a3.3 3.3 0 0 0 0 4.665l20.802 20.802c3.866 3.867 3.866 10.135 0 14.002c-3.867 3.866-10.136 3.866-14.002 0l-20.8-20.803c-9.022-9.02-9.022-23.647 0-32.668L227.5 127.09c11.6-11.599 11.6-30.404-.005-42.008l-.577-.578c-11.455-11.454-29.937-11.597-41.567-.43l-.438.43l-84.59 84.59c-3.866 3.866-10.134 3.866-14 0c-3.867-3.867-3.867-10.135 0-14.001l84.589-84.59c11.6-11.6 11.6-30.404 0-42.004c-11.598-11.598-30.404-11.598-42.003 0L16.901 140.509c-3.867 3.866-10.135 3.866-14.001 0c-3.867-3.866-3.867-10.135 0-14.001L114.908 14.499c19.332-19.332 50.675-19.332 70.005 0m-28.001 28.003c3.866 3.866 3.866 10.134 0 14l-82.84 82.84c-11.6 11.599-11.6 30.404 0 42.004c11.598 11.598 30.404 11.598 42.003 0l82.84-82.84c3.866-3.866 10.134-3.866 14 0c3.867 3.866 3.867 10.135 0 14l-82.84 82.841c-19.33 19.33-50.673 19.33-70.005 0c-19.33-19.333-19.33-50.675 0-70.006l82.84-82.84c3.867-3.866 10.135-3.866 14.002 0" />
     </svg>
   );
 }
@@ -227,7 +223,13 @@ export default function Workspace() {
   const [miloNudged, setMiloNudged] = useState(false);
   // After the popup is closed, a small hint sits above the Ask Milo pill.
   const [miloHint, setMiloHint] = useState(false);
-  const [railOpen, setRailOpen] = useState(false); // panel opens when Omilo box is clicked
+  const [railOpen, setRailOpen] = useState(false); // auto-opens shortly after landing; Omilo box toggles it
+  useEffect(() => {
+    // Let Home settle first, then glide the panel in so the glowing
+    // Safety Lab button is seen without anyone hunting for it.
+    const t = setTimeout(() => setRailOpen(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -822,7 +824,7 @@ export default function Workspace() {
     <main className="relative flex h-screen bg-gradient-to-br from-mist via-cream to-sky-soft/60">
       {/* Left rail */}
       {railOpen ? (
-      <nav className="relative hidden w-24 shrink-0 flex-col items-center gap-1.5 overflow-hidden bg-gradient-to-b from-deep via-[#0a4a7d] to-primary-dark px-3 py-6 shadow-2xl shadow-sky-900/20 md:flex">
+      <nav className="rail-in relative hidden w-24 shrink-0 flex-col items-center gap-1.5 overflow-hidden bg-gradient-to-b from-deep via-[#0a4a7d] to-primary-dark px-3 py-6 shadow-2xl shadow-sky-900/20 md:flex">
         <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-aqua/20" />
         <div className="pointer-events-none absolute -left-12 top-1/3 h-28 w-28 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -right-8 bottom-24 h-20 w-20 rounded-full bg-sky-300/15" />
@@ -847,7 +849,15 @@ export default function Workspace() {
         {railItem(<RotateCcw size={20} />, "Reorders", view === "reorders", () => setView("reorders"))}
         {railItem(<User size={20} />, "Profile", view === "profile", () => setView("profile"))}
         {railItem(<McpIcon size={21} />, "MCP", view === "connect", () => setView("connect"))}
-        {railItem(<ShieldCheck size={21} />, "Safety Lab", view === "safety", () => setView("safety"))}
+        <button onClick={() => setView("safety")}
+          className={`relative flex w-full flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-medium transition ${
+            view === "safety"
+              ? "bg-white text-deep shadow-xl shadow-black/20"
+              : "safety-glow bg-emerald-400/15 text-emerald-100 ring-1 ring-emerald-300/50 hover:bg-emerald-400/25 hover:text-white"
+          }`}>
+          <ShieldCheck size={21} />
+          Safety Lab
+        </button>
         <button
           onClick={() => setSettingsOpen(true)}
           className="relative mt-auto flex w-full flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-medium text-sky-100/80 transition hover:bg-white/10 hover:text-white"
@@ -966,9 +976,12 @@ export default function Workspace() {
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-7 py-7"
           onScroll={(e) => {
+            // Scrolling shows only the cloud hint — the Ask Milo panel
+            // opens when the user taps the pill, never on its own.
             if (view === "home" && !miloNudged && e.currentTarget.scrollTop > 650) {
               setMiloNudged(true);
-              setMiloOpen(true);
+              setMiloHint(true);
+              setTimeout(() => setMiloHint(false), 7000);
             }
           }}>
           <div className="mx-auto max-w-6xl px-2">
@@ -1706,6 +1719,9 @@ export default function Workspace() {
                       Every test below runs for real against the live backend with a fresh isolated
                       demo user. Nothing is staged — the result you see is the backend&apos;s actual answer.
                       Guardrails live in code, so no prompt, roleplay, or injected description can talk past them.
+                    </p>
+                    <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-300/90 px-4 py-1.5 text-[13px] font-extrabold text-amber-950 shadow-lg shadow-black/20">
+                      For judges: this lab exists only to save your time — in the real product, no such button or test would ever ship to users.
                     </p>
                   </div>
                 </div>

@@ -56,6 +56,21 @@ body {
   to { background-position: -200% 0; }
 }
 
+/* Safety Lab rail button: a soft breathing glow so judges spot it.
+   It stops once the lab is open (active state is plain white). */
+@keyframes safety-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, .55), 0 0 14px 2px rgba(52, 211, 153, .35); }
+  50% { box-shadow: 0 0 0 5px rgba(52, 211, 153, 0), 0 0 22px 6px rgba(52, 211, 153, .55); }
+}
+.safety-glow { animation: safety-glow 1.8s ease-in-out infinite; }
+
+/* Left panel glides in when it auto-opens shortly after landing. */
+@keyframes rail-in {
+  from { transform: translateX(-100%); opacity: .4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.rail-in { animation: rail-in .65s cubic-bezier(.22,1,.36,1); }
+
 @media (prefers-reduced-motion: reduce) {
-  .bubble, .rise, .typing-dot { animation: none; opacity: 1; }
+  .bubble, .rise, .typing-dot, .safety-glow, .rail-in { animation: none; opacity: 1; }
 }
