@@ -824,7 +824,7 @@ export default function Workspace() {
     <main className="relative flex h-screen bg-gradient-to-br from-mist via-cream to-sky-soft/60">
       {/* Left rail */}
       {railOpen ? (
-      <nav className="rail-in relative mt-[82px] hidden w-[104px] shrink-0 flex-col items-center gap-1.5 overflow-hidden rounded-br-[1.75rem] rounded-tr-[1.25rem] bg-gradient-to-b from-[#0a4a7d] to-primary-dark px-3 pb-6 pt-5 shadow-[18px_24px_50px_-18px_rgba(11,60,108,.45)] ring-1 ring-white/25 shadow-2xl shadow-sky-900/20 md:flex">
+      <nav className="rail-in relative mt-[92.5px] hidden w-[104px] shrink-0 flex-col items-center gap-1.5 overflow-hidden rounded-br-[1.75rem] rounded-tr-[1rem] bg-gradient-to-b from-[#0a4a7d] to-primary-dark px-3 pb-6 pt-5 shadow-[18px_24px_50px_-18px_rgba(11,60,108,.45)] ring-1 ring-white/25 shadow-2xl shadow-sky-900/20 md:flex">
         <div className="pointer-events-none absolute -left-12 top-1/3 h-28 w-28 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -right-8 bottom-24 h-20 w-20 rounded-full bg-sky-300/15" />
         {/* Oxygen bubbles rise the full rail and burst into the Omilo blob */}
@@ -868,6 +868,7 @@ export default function Workspace() {
         null
       )}
       {/* The Omilo blob never moves: panel opens beneath it, bubbles burst into it */}
+      <div aria-hidden className="absolute left-0 top-0 z-[59] hidden h-[92.5px] w-[104px] bg-white/80 backdrop-blur md:block" />
       <button onClick={() => setRailOpen(!railOpen)} aria-label={railOpen ? "Close panel" : "Open panel"}
         className="omilo-blob absolute left-2 top-3.5 z-[60] hidden h-[58px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110 md:flex">
         Omilo
