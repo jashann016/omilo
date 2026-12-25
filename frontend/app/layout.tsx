@@ -17,7 +17,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        {["biryani","chinese","punjabi","south-indian","street-food","italian"].map((n) => (
+        {["biryani","chinese","punjabi","south-indian","street-food","italian","butter-naan","hakka-noodles","paneer-tikka","dal-makhani","masala-dosa","chole-bhature"].map((n) => (
           <link key={n} rel="preload" as="image" href={`/food/${n}.jpg`} />
         ))}
       </head>
