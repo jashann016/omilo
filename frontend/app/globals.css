@@ -119,3 +119,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .bubble, .rise, .typing-dot, .safety-glow, .rail-in, .omilo-blob, .bubble-burst, .blob-merge { animation: none; opacity: 1; }
 }
+
+/* Home scroll smoothness: skip off-screen section rendering, GPU-friendly cards */
+main section { content-visibility: auto; contain-intrinsic-size: auto 480px; }

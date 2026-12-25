@@ -1045,7 +1045,7 @@ export default function Workspace() {
                     <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {safeDishes.map((d, di) => (
                         <div key={d.id} className="flex items-center gap-4 rounded-[1.6rem] border border-sky-100 bg-white p-5 shadow-md shadow-sky-900/[0.04] transition duration-200 hover:-translate-y-0.5 hover:shadow-xl">
-                          <img src={dishPhoto(d.name)} alt={d.name}
+                          <img loading="lazy" decoding="async" src={dishPhoto(d.name)} alt={d.name}
                             className="h-16 w-16 shrink-0 rounded-[1.15rem] object-cover shadow-md shadow-orange-500/25" />
                           <div className="min-w-0 flex-1">
                             <p className="flex items-center gap-2 truncate font-bold text-ink">
@@ -1225,7 +1225,7 @@ export default function Workspace() {
                               d.compatible && d.is_available ? "border-sky-100" : "border-slate-100 opacity-55"
                             }`}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={dishPhoto(d.name)} alt={d.name}
+                            <img loading="lazy" decoding="async" src={dishPhoto(d.name)} alt={d.name}
                               className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
                             <span className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded border-2 ${
                               d.diet_category === "nonveg" ? "border-red-600" : "border-emerald-600"}`}>
@@ -1328,7 +1328,7 @@ export default function Workspace() {
                       <div key={o.order_id} className="rounded-[1.6rem] border border-sky-100 bg-white p-6 shadow-md shadow-sky-900/[0.04]">
                         <div className="flex flex-wrap items-start gap-5">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={FOOD_PHOTOS[(o.restaurant?.name ?? "").length % FOOD_PHOTOS.length]} alt=""
+                          <img loading="lazy" decoding="async" src={FOOD_PHOTOS[(o.restaurant?.name ?? "").length % FOOD_PHOTOS.length]} alt=""
                             className="h-24 w-32 shrink-0 rounded-2xl object-cover" />
                           <div className="min-w-0 flex-1">
                             <p className="font-display text-xl font-semibold text-primary-dark">{o.restaurant?.name ?? "Restaurant"}</p>

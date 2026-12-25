@@ -16,6 +16,11 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
+      <head>
+        {["biryani","chinese","punjabi","south-indian","street-food","italian"].map((n) => (
+          <link key={n} rel="preload" as="image" href={`/food/${n}.jpg`} />
+        ))}
+      </head>
       <body className={`${inter.variable} ${fraunces.variable}`}>{children}</body>
     </html>
   );
