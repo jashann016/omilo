@@ -247,6 +247,14 @@ export default function Workspace() {
     apiGet<{ user: Profile }>("/api/profile")
       .then(async (r) => {
         setProfile(r.user);
+        // First visit: ask for delivery location before anything else,
+        // like every real food app. Only once per browser.
+        if (!localStorage.getItem("omilo_location_asked")) {
+          localStorage.setItem("omilo_location_asked", "1");
+          setLocCity(r.user.city ?? "Mohali");
+          setLocAddress(r.user.address ?? "");
+          setTimeout(() => setLocationOpen(true), 600);
+        }
         const city = r.user.city ?? "Mohali";
         const data = await apiGet<{ restaurants: Restaurant[] }>(
           `/api/restaurants?city=${encodeURIComponent(city)}&limit=20`,
