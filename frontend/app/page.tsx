@@ -154,6 +154,13 @@ function greeting() {
   return "Good evening";
 }
 
+function mealWord() {
+  const h = new Date().getHours();
+  if (h < 11) return "Breakfast";
+  if (h < 16) return "Lunch";
+  return "Dinner";
+}
+
 export default function Workspace() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -993,7 +1000,7 @@ export default function Workspace() {
                   <div>
                     <h2 className="font-display text-4xl font-semibold leading-[1.12] text-ink sm:text-[2.6rem]">
                       {greeting()}{profile?.name ? `, ${profile.name.split(" ")[0]}` : ""}.
-                      Dinner in {profile?.city ?? "Mohali"}, sorted safely.
+                      {mealWord()} in {profile?.city ?? "Mohali"}, sorted safely.
                     </h2>
                     <p className="mt-1.5 text-slate-500">
                       Tap something tasty, or just tell Milo what you want.
@@ -1133,7 +1140,7 @@ export default function Workspace() {
                   </>
                 )}
                 <p className="pb-6 pt-10 text-center text-sm text-slate-400">
-                  Omilo · Fresh as oxygen, clear as water · Mohali — Chandigarh — Ludhiana — Amritsar — Jalandhar — Delhi
+                  Omilo · Ask Milo to order your dinner · Mohali — Chandigarh — Ludhiana — Amritsar — Jalandhar — Delhi
                 </p>
               </div>
             )}

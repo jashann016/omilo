@@ -53,7 +53,7 @@ function MiloPreview() {
           Ask Milo to order your dinner in the Omilo app.
         </h1>
         <p className="mt-4 max-w-md text-lg text-sky-100">
-          Fresh as oxygen, clear as water — food from Mohali to Delhi,
+          Real food from Mohali to Delhi,
           ordered by conversation, guarded by code.
         </p>
       </div>

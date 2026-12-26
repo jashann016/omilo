@@ -56,3 +56,25 @@ Exactly one active cart per user is enforced by a partial unique index.
 - Budget is a soft guardrail (flag + ask), diet/allergens are hard blocks.
 - Bearer token in `localStorage` for the demo frontend vs cross-site httpOnly
   cookies across Vercel/Render domains — documented, revisited if time allows.
+
+## Decisions added while shipping (23–26 Dec)
+
+| # | Decision | Why |
+|---|----------|-----|
+| 22 | Hosting: Vercel (frontend) + Render (backend) + Neon Postgres (Singapore), all free tier | Railway's trial expires before the 31 Jan live-until date; serverless cannot hold MCP long connections |
+| 23 | Production DB auto-seeds when empty; bread staples topped up on startup | A fresh deploy is judge-ready with zero manual steps; 3,240 dishes |
+| 24 | Keep-warm pinger every 10 minutes on `/health` | Render free tier sleeps after ~15 min; measured cold start was 32–38s |
+| 25 | Dish photos are static assets on the Vercel CDN, not DB rows; generated illustrative photos labelled honestly in README | Fast, cached, no DB bloat; real apps store a URL, we store the file |
+| 26 | Catalogue cached in backend memory (10-min refresh) | Search was loading all 3,240 dishes from Singapore per request (~3s); cache cut it to ~1s |
+| 27 | Safety Lab: 9 live attack tests, labelled judges-only in the UI | Proof, not promises; would never ship to real users |
+| 28 | English only everywhere in the app | One clear language for judges and users; no mixed-language surface |
+| 29 | Home is the default landing; Milo is selectable, never pre-selected | First screen understandable without thinking |
+| 30 | Greeting and meal word follow the clock (Breakfast/Lunch/Dinner) | "Good morning, dinner sorted" contradicted itself |
+
+## Request lifecycle (one order)
+
+Browser or external AI client → Bearer token → REST or MCP tool →
+shared service layer → guardrails (diet, allergens, closed, budget) →
+preview creates a single-use confirmation bound to cart hash + total →
+user says yes → place_order atomically consumes the confirmation →
+order row + item snapshots → lazy status simulation on read.
