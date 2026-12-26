@@ -2355,7 +2355,7 @@ export default function Workspace() {
       {locationOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-deep/50 p-5 backdrop-blur-sm"
           onClick={() => setLocationOpen(false)}>
-          <div className="rise w-full max-w-md rounded-[1.75rem] bg-white p-7 shadow-2xl"
+          <div className="rise max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[1.75rem] bg-white p-7 shadow-2xl"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
@@ -2484,7 +2484,7 @@ export default function Workspace() {
       {settingsOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-deep/50 p-5 backdrop-blur-sm"
           onClick={() => setSettingsOpen(false)}>
-          <div className="rise w-full max-w-md rounded-[1.75rem] bg-white p-7 shadow-2xl"
+          <div className="rise max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[1.75rem] bg-white p-7 shadow-2xl"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <h2 className="font-display text-2xl font-semibold text-ink">Settings</h2>
