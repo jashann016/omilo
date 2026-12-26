@@ -92,7 +92,7 @@ function MiloPreview() {
           </div>
         </div>
         <p className="rise mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-700" style={{ animationDelay: "2.3s" }}>
-          <ShieldCheck size={14} /> Diet &amp; allergen guardrails enforced in code
+          <ShieldCheck size={14} /> Checked for your diet and allergies
         </p>
       </div>
 

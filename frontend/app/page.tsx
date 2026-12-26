@@ -470,7 +470,7 @@ export default function Workspace() {
         dish_id: dish.id, quantity: 1, mode: "add",
       });
       setCart(updated);
-      setNotice(`${dish.name} added — Milo checked it against your guardrails.`);
+      setNotice(`${dish.name} added — it is safe for your diet.`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       // Same 3A rule as the menu: ask before replacing, never show the
@@ -1040,7 +1040,7 @@ export default function Workspace() {
                   <span><b className="font-display text-lg text-deep">120</b> <span className="text-slate-500">restaurants</span></span>
                   <span><b className="font-display text-lg text-deep">6</b> <span className="text-slate-500">cities</span></span>
                   <span><b className="font-display text-lg text-deep">3,240</b> <span className="text-slate-500">dishes checked</span></span>
-                  <span className="font-semibold text-emerald-700">🛡 Guardrails enforced in code</span>
+                  <span className="font-semibold text-emerald-700">🛡 Safe for your diet</span>
                 </div>
                 </div>
                 </div>
@@ -1066,7 +1066,7 @@ export default function Workspace() {
                       {profile?.diet}
                       {(profile?.allergens ?? []).length > 0 && ` · no ${profile!.allergens.join(", ")}`}
                       {profile?.budget_inr && ` · within ₹${Math.round(profile.budget_inr)}`}
-                      {" "}— checked in code, not promised by AI.
+                      {" "}— checked for your diet and allergies.
                     </p>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {safeDishes.map((d, di) => (
@@ -1102,7 +1102,7 @@ export default function Workspace() {
                   <>
                     <h3 className="mt-12 flex items-center gap-3 font-display text-[1.7rem] font-semibold text-ink"><span className="h-7 w-1.5 rounded-full bg-gradient-to-b from-amber-500 to-orange-600" />Popular near you</h3>
                     <p className="mt-1 text-sm text-slate-500">
-                      Rated by {profile?.city ?? "Mohali"}, filtered for your guardrails.
+                      Rated by {profile?.city ?? "Mohali"}, filtered for your diet.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       {[
@@ -1174,7 +1174,7 @@ export default function Workspace() {
                       Search in {profile?.city ?? "Mohali"}
                     </h2>
                     <p className="mt-1 text-slate-500">
-                      {restaurants.length} restaurants · your guardrails apply to every one
+                      {restaurants.length} restaurants · every one is checked for your diet
                     </p>
                     <div className="mt-5 flex items-center gap-2.5 rounded-full border border-sky-200 bg-white px-5 py-3 shadow-sm focus-within:border-primary">
                       <Search size={18} className="text-primary" />
@@ -1284,7 +1284,7 @@ export default function Workspace() {
                               </p>
                               {!d.compatible && (
                                 <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600">
-                                  <ShieldCheck size={12} /> {d.incompatibility_reasons.join(" · ") || "Outside your guardrails"}
+                                  <ShieldCheck size={12} /> {d.incompatibility_reasons.join(" · ") || "Not safe for your diet"}
                                 </p>
                               )}
                               {d.compatible && !d.is_available && (
@@ -2365,7 +2365,7 @@ export default function Workspace() {
               )}
               <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
                 <ShieldCheck size={13} className="text-emerald-600" />
-                Guardrails re-checked in code before placing.
+                We check your diet and allergies again before placing.
               </p>
             </div>
           </div>
