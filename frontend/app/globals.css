@@ -121,7 +121,7 @@ body {
 }
 
 /* Home scroll smoothness: skip off-screen section rendering, GPU-friendly cards */
-main section { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+
 
 /* Super-fast scroll: cards render on GPU, images never block paint */
-main img { content-visibility: auto; }
+
