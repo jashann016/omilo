@@ -77,11 +77,16 @@ def search_restaurants(
     db: Session, user: User, data: SearchRestaurantsIn, at: datetime | None = None
 ) -> dict:
     city = normalize_city(data.city) or user.city
-    restaurants = list(db.scalars(select(Restaurant)))
+    stmt = select(Restaurant)
     if city:
-        restaurants = [r for r in restaurants if r.city == city]
+        stmt = stmt.where(Restaurant.city == city)
+    restaurants = list(db.scalars(stmt))
     dishes_by_restaurant: dict = {}
-    for dish in db.scalars(select(Dish)):
+    dish_stmt = select(Dish)
+    if restaurants:
+        dish_stmt = dish_stmt.where(
+            Dish.restaurant_id.in_([r.id for r in restaurants]))
+    for dish in db.scalars(dish_stmt):
         dishes_by_restaurant.setdefault(dish.restaurant_id, []).append(dish)
 
     results = []
