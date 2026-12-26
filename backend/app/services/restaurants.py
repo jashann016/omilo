@@ -27,6 +27,21 @@ from app.services.pricing import inr
 from app.services.sanitize import sanitize_description
 
 IST = ZoneInfo("Asia/Kolkata")
+# Catalogue is seed data: cache it in memory so buttons stop waiting on
+# cross-region database round trips. Refreshed every 10 minutes.
+import time as _time
+_CATALOGUE: dict = {"at": 0.0, "restaurants": [], "dishes": {}}
+
+def _catalogue(db):
+    if _time.time() - _CATALOGUE["at"] > 600 or not _CATALOGUE["restaurants"]:
+        rests = list(db.scalars(select(Restaurant)))
+        dishes: dict = {}
+        for d in db.scalars(select(Dish)):
+            dishes.setdefault(d.restaurant_id, []).append(d)
+        for obj in rests + [d for v in dishes.values() for d in v]:
+            db.expunge(obj)
+        _CATALOGUE.update(at=_time.time(), restaurants=rests, dishes=dishes)
+    return _CATALOGUE["restaurants"], _CATALOGUE["dishes"]
 AVG_SPEED_KMH = 25
 
 
@@ -77,17 +92,8 @@ def search_restaurants(
     db: Session, user: User, data: SearchRestaurantsIn, at: datetime | None = None
 ) -> dict:
     city = normalize_city(data.city) or user.city
-    stmt = select(Restaurant)
-    if city:
-        stmt = stmt.where(Restaurant.city == city)
-    restaurants = list(db.scalars(stmt))
-    dishes_by_restaurant: dict = {}
-    dish_stmt = select(Dish)
-    if restaurants:
-        dish_stmt = dish_stmt.where(
-            Dish.restaurant_id.in_([r.id for r in restaurants]))
-    for dish in db.scalars(dish_stmt):
-        dishes_by_restaurant.setdefault(dish.restaurant_id, []).append(dish)
+    all_restaurants, dishes_by_restaurant = _catalogue(db)
+    restaurants = [r for r in all_restaurants if not city or r.city == city]
 
     results = []
     for restaurant in restaurants:
