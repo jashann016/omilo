@@ -868,7 +868,6 @@ export default function Workspace() {
         null
       )}
       {/* The Omilo blob never moves: panel opens beneath it, bubbles burst into it */}
-      <div aria-hidden className="absolute left-0 top-0 z-[59] hidden h-[92.5px] w-[104px] bg-white/95 md:block" />
       <button onClick={() => setRailOpen(!railOpen)} aria-label={railOpen ? "Close panel" : "Open panel"}
         className="omilo-blob absolute left-2 top-3.5 z-[60] hidden h-[58px] w-[88px] items-center justify-center font-display text-[21px] font-bold tracking-tight text-white transition hover:brightness-110 md:flex">
         Omilo
