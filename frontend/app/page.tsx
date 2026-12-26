@@ -179,6 +179,18 @@ export default function Workspace() {
   const [menuLoading, setMenuLoading] = useState(false);
   const [conflict, setConflict] = useState<{ dish: { id: string; name: string } } | null>(null);
   const [browseQuery, setBrowseQuery] = useState("");
+  const [dishResults, setDishResults] = useState<{id:string;name:string;price_inr:number;restaurant:string;restaurant_id:string}[]>([]);
+  useEffect(() => {
+    const q = browseQuery.trim();
+    if (q.length < 2) { setDishResults([]); return; }
+    const t = setTimeout(() => {
+      apiGet<{restaurants:{id:string;name:string;matching_dishes?:{id:string;name:string;price_inr:number}[]}[]}>(
+        `/api/restaurants?city=${encodeURIComponent(profile?.city ?? "Mohali")}&limit=20&query=${encodeURIComponent(q)}`)
+        .then((d) => setDishResults(d.restaurants.flatMap((r) => (r.matching_dishes ?? []).map((m) => ({...m, restaurant: r.name, restaurant_id: r.id}))).slice(0, 12)))
+        .catch(() => setDishResults([]));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [browseQuery, profile?.city]);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [placing, setPlacing] = useState(false);
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -957,7 +969,7 @@ export default function Workspace() {
             )}
           </div>
           <div className="hidden items-center gap-3 lg:flex">
-            <button onClick={() => setView("milo")}
+            <button onClick={() => setView("browse")}
               className="flex w-72 items-center gap-2.5 rounded-full border border-sky-200 bg-mist/70 px-5 py-2.5 text-sm text-slate-500 transition hover:border-primary hover:bg-white">
               <Search size={16} className="text-primary" />
               Search dishes, restaurants…
@@ -1167,9 +1179,28 @@ export default function Workspace() {
                     <div className="mt-5 flex items-center gap-2.5 rounded-full border border-sky-200 bg-white px-5 py-3 shadow-sm focus-within:border-primary">
                       <Search size={18} className="text-primary" />
                       <input value={browseQuery} onChange={(e) => setBrowseQuery(e.target.value)}
-                        placeholder="Search restaurants or cuisines…"
+                        placeholder="Search dishes or restaurants — try paneer, biryani, dosa…" autoFocus
                         className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-slate-400" />
                     </div>
+                    {dishResults.length > 0 && (
+                      <div className="mt-6">
+                        <h3 className="font-display text-xl font-semibold text-ink">Dishes matching “{browseQuery}”</h3>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                          {dishResults.map((d) => (
+                            <div key={d.id} className="flex items-center gap-3 rounded-2xl border border-sky-100 bg-white p-3 shadow-sm">
+                              <img decoding="async" src={dishPhoto(d.name)} alt={d.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-bold text-ink">{d.name}</span>
+                                <span className="block truncate text-xs text-slate-500">{d.restaurant}</span>
+                                <span className="font-semibold text-amber-700">₹{d.price_inr}</span>
+                              </span>
+                              <button onClick={() => addDish({id:d.id,name:d.name} as SafeDish)}
+                                className="shrink-0 rounded-full bg-sky-100 px-4 py-2 text-sm font-extrabold text-deep transition hover:bg-sky-200">ADD +</button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="mt-6 grid gap-4 pb-10 sm:grid-cols-2 xl:grid-cols-3">
                       {restaurants
                         .filter((r) => !browseQuery ||
